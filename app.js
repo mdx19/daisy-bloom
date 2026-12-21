@@ -431,7 +431,7 @@ function drawLeaf(x, y, ang, size, alpha) {
    a lit crest and a rolled edge across its width, a sheen that follows the
    fold, gathering folds out of the knot, fine wrinkles, and contact shadows
    where the pieces cross. One key light, upper left, for the whole bow. */
-const SILK = ['#3d2709', '#755733', '#ac8d63', '#d7c29d', '#f8eed8'];
+const SILK = ['#4a2a08', '#8a5a26', '#c08e58', '#e7c79c', '#fbeed6'];
 
 /* the satin weave: a fine rib every few pixels, low contrast so it reads as
    cloth up close and disappears at phone size */
@@ -487,12 +487,12 @@ function satinPiece(pathFn, o) {
   const cg = ctx.createLinearGradient(mid.x + cd.x * span, mid.y + cd.y * span,
                                       mid.x - cd.x * span, mid.y - cd.y * span);
   cg.addColorStop(0.00, ramp[1]);
-  cg.addColorStop(0.05, ramp[4]);
-  cg.addColorStop(0.14, '#fff8ec');
-  cg.addColorStop(0.30, ramp[3]);
-  cg.addColorStop(0.56, ramp[2]);
-  cg.addColorStop(0.80, ramp[1]);
-  cg.addColorStop(0.96, ramp[0]);
+  cg.addColorStop(0.04, ramp[4]);
+  cg.addColorStop(0.10, '#fff8e6');
+  cg.addColorStop(0.26, '#f9e9c6');
+  cg.addColorStop(0.46, ramp[3]);
+  cg.addColorStop(0.68, ramp[2]);
+  cg.addColorStop(0.88, ramp[1]);
   cg.addColorStop(1.00, ramp[0]);
   ctx.fillStyle = cg;
   ctx.fill();
@@ -583,7 +583,7 @@ function satinPiece(pathFn, o) {
     if (!sp) return;
     const rad = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, sp.r);
     rad.addColorStop(0, 'rgba(255,253,246,' + (sp.a || 0.4).toFixed(3) + ')');
-    rad.addColorStop(0.42, 'rgba(255,243,218,' + ((sp.a || 0.4) * 0.26).toFixed(3) + ')');
+    rad.addColorStop(0.34, 'rgba(255,243,218,' + ((sp.a || 0.4) * 0.22).toFixed(3) + ')');
     rad.addColorStop(1, 'rgba(255,236,200,0)');
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -653,11 +653,11 @@ function drawRibbon(t, open, gold) {
   const sway = Math.sin(t * 0.74) * 0.020 + Math.sin(t * 1.61 + 0.7) * 0.007;
   const lift = Math.sin(t * 0.58 + 0.4) * 4.0 + Math.sin(t * 1.37 + 1.1) * 1.4;
   const sheen = clamp(0.5 + 0.5 * Math.sin(t * 0.72 - 0.6), 0, 1);
-  const s = lerp(0.34, 1.0, open) * 1.10;
+  const s = lerp(0.34, 1.0, open) * 1.30;
   const bright = 0.86 + 0.26 * gold;
 
   ctx.save();
-  ctx.translate(BASE.x, 776 + lift);
+  ctx.translate(BASE.x, 800 + lift);
   ctx.rotate(sway);
   ctx.scale(s, s);
   ctx.globalAlpha *= Math.min(1, open * 1.4);
@@ -675,14 +675,19 @@ function drawRibbon(t, open, gold) {
   /* a hanging tail: flowing cloth, tapering to an angled, notched end */
   function tail(dir, lag) {
     const n = 20;
-    const run = dir > 0 ? 306 : 330;
+    const run = dir > 0 ? 278 : 302;
     const swayT = Math.sin(t * 0.82 + dir * 0.9 + lag) * 3.0 + Math.sin(t * 1.9 + lag) * 1.0;
-    const lean = 66;
+    const lean = 74;
+    // the two tails cross just under the knot, then fall away to their own side
+    const cross = dir > 0 ? -17 : 19;
     const centre = samplePts(u => ({
-      x: dir * (14 + lean * u + Math.sin(u * 2.1 + dir) * 6) + swayT * u * u,
+      x: dir * (12 + lean * u) + cross * Math.sin(Math.PI * Math.min(1, u * 1.75))
+          + dir * 26 * u * u
+          + Math.sin(u * 2.1 + dir) * 6 + swayT * u * u,
       y: 4 + run * u
     }), n);
-    const half = u => 33 + 11 * Math.sin(u * Math.PI * 0.68) - 9 * u;
+    const wide = dir > 0 ? 1.0 : 1.12;
+    const half = u => (34 + 13 * Math.sin(u * Math.PI * 0.68) - 9 * u) * wide;
     const Ls = [], Rs = [], Ts = [];
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1);
@@ -697,7 +702,7 @@ function drawRibbon(t, open, gold) {
     }
     const tEnd = Ts[n - 1], cEnd = centre[n - 1];
     // the end is cut at an angle, with a notch taken out of the middle
-    const slantL = 16, slantR = -8, notch = 30;
+    const slantL = 38, slantR = -20, notch = 34;
     const cornerL = { x: Ls[n - 1].x + tEnd.x * slantL, y: Ls[n - 1].y + tEnd.y * slantL };
     const cornerR = { x: Rs[n - 1].x + tEnd.x * slantR, y: Rs[n - 1].y + tEnd.y * slantR };
     const notchMid = {
@@ -738,10 +743,10 @@ function drawRibbon(t, open, gold) {
         { x0: Ls[13].x + 4, y0: Ls[13].y - 2, cx: centre[13].x, cy: centre[13].y - 4,
           x1: Rs[13].x - 4, y1: Rs[13].y - 2, dark: 0.10, light: 0.04, w: 1.8 }
       ],
-      spec: { x: centre[7].x - dir * 8, y: centre[7].y, r: 92,
-              a: (0.26 + 0.26 * sheen) * bright, flat: 0.19 },
-      spec2: { x: centre[4].x - dir * 4, y: centre[4].y + 6, r: 34,
-               a: (0.30 + 0.22 * sheen) * bright, flat: 0.48 },
+      spec: { x: centre[7].x - dir * 8, y: centre[7].y, r: 80,
+              a: (0.50 + 0.34 * sheen) * bright, flat: 0.20 },
+      spec2: { x: centre[4].x - dir * 4, y: centre[4].y + 6, r: 22,
+               a: (0.40 + 0.26 * sheen) * bright, flat: 0.40 },
       hot: { x0: Ls[2].x + 3, y0: Ls[2].y + 6, cx: Ls[10].x + 3, cy: Ls[10].y,
              x1: Ls[n - 3].x + 3, y1: Ls[n - 3].y, w: 10, a: (0.11 + 0.10 * sheen) * bright }
     });
@@ -751,7 +756,7 @@ function drawRibbon(t, open, gold) {
      differently from its twin so the bow looks tied rather than mirrored */
   function loop(dir) {
     const big = dir > 0;
-    const tilt = Math.sin(t * 1.02 + dir * 1.3) * 0.026 + (big ? 0.030 : -0.034);
+    const tilt = Math.sin(t * 1.02 + dir * 1.3) * 0.026 + (big ? 0.086 : -0.076);
     const sx = big ? 1.015 : 0.975;
     const sy = big ? 1.035 : 0.955;
     ctx.save();
@@ -771,6 +776,7 @@ function drawRibbon(t, open, gold) {
       crossDir: { x: 0, y: -1 },
       axisDir: { x: dir, y: 0.06 },
       span: 74,
+      ribs: 0.75,
       toneFrom: { x: dir * 4, y: -6 },
       toneTo: { x: dir * 176, y: -20 },
       tone: [[0, -0.54], [0.12, -0.16], [0.32, 0.05], [0.54, 0.12], [0.72, 0.02], [0.86, -0.18], [1, -0.40]],
@@ -785,15 +791,15 @@ function drawRibbon(t, open, gold) {
           dark: 0.22, light: 0.08, w: 2.4, off: 5 }
       ],
       wrinkles: [
-        { x0: dir * 26, y0: -34, cx: dir * 48, cy: -44, x1: dir * 68, y1: -36, dark: 0.15, light: 0.07, w: 1.9 },
-        { x0: dir * 30, y0: -8, cx: dir * 52, cy: -16, x1: dir * 74, y1: -4, dark: 0.13, light: 0.06, w: 1.7 },
-        { x0: dir * 34, y0: 16, cx: dir * 60, cy: 12, x1: dir * 84, y1: 22, dark: 0.11, light: 0.05, w: 1.6 },
-        { x0: dir * 88, y0: -34, cx: dir * 110, cy: -40, x1: dir * 130, y1: -30, dark: 0.09, light: 0.05, w: 1.5 }
+        { x0: dir * 26, y0: -34, cx: dir * 48, cy: -44, x1: dir * 68, y1: -36, dark: 0.10, light: 0.05, w: 1.9 },
+        { x0: dir * 30, y0: -8, cx: dir * 52, cy: -16, x1: dir * 74, y1: -4, dark: 0.09, light: 0.04, w: 1.7 },
+        { x0: dir * 34, y0: 16, cx: dir * 60, cy: 12, x1: dir * 84, y1: 22, dark: 0.08, light: 0.04, w: 1.6 },
+        { x0: dir * 88, y0: -34, cx: dir * 110, cy: -40, x1: dir * 130, y1: -30, dark: 0.07, light: 0.03, w: 1.5 }
       ],
-      spec: { x: dir * 88, y: -54, r: 84, a: (0.42 + 0.30 * sheen) * bright, flat: 0.16 },
-      spec2: { x: dir * 132, y: -26, r: 34, a: (0.38 + 0.24 * sheen) * bright, flat: 0.52 },
-      hot: { x0: dir * 40, y0: -56, cx: dir * 104, cy: -76, x1: dir * 158, y1: -40,
-             w: 14, a: (0.17 + 0.14 * sheen) * bright }
+      spec: { x: dir * 80, y: -36, r: 96, a: (0.80 + 0.30 * sheen) * bright, flat: 0.22 },
+      spec2: { x: dir * 126, y: -10, r: 30, a: (0.78 + 0.26 * sheen) * bright, flat: 0.50 },
+      hot: { x0: dir * 36, y0: -52, cx: dir * 100, cy: -72, x1: dir * 154, y1: -36,
+             w: 11, a: (0.30 + 0.20 * sheen) * bright }
     });
     ctx.restore();
   }
@@ -806,7 +812,7 @@ function drawRibbon(t, open, gold) {
     contactShadow(0, 26, 66, 30, 0.40);
 
     ctx.save();
-    ctx.scale(0.86, 1.06);
+    ctx.scale(0.74, 1.12);
 
     const path = () => {
       ctx.beginPath();
@@ -834,12 +840,12 @@ function drawRibbon(t, open, gold) {
 
     // folds gathering into the knot, each with a lit lip and a dark valley
     const gathers = [
-      { a: -2.45, r: 38, w: 3.0, dark: 0.26, light: 0.14 },
-      { a: -1.55, r: 34, w: 2.6, dark: 0.22, light: 0.12 },
-      { a: -0.62, r: 32, w: 2.8, dark: 0.24, light: 0.10 },
-      { a: 0.34, r: 34, w: 2.6, dark: 0.24, light: 0.08 },
-      { a: 1.32, r: 36, w: 2.8, dark: 0.26, light: 0.07 },
-      { a: 2.22, r: 34, w: 2.4, dark: 0.22, light: 0.07 }
+      { a: -1.62, r: 36, w: 3.0, dark: 0.24, light: 0.16 },
+      { a: -2.30, r: 32, w: 2.6, dark: 0.22, light: 0.12 },
+      { a: -0.92, r: 32, w: 2.6, dark: 0.20, light: 0.11 },
+      { a: 1.58, r: 38, w: 3.0, dark: 0.26, light: 0.07 },
+      { a: 2.36, r: 32, w: 2.4, dark: 0.22, light: 0.07 },
+      { a: 0.86, r: 32, w: 2.4, dark: 0.20, light: 0.08 }
     ];
     for (const g of gathers) {
       const cx = Math.cos(g.a), cy = Math.sin(g.a);
