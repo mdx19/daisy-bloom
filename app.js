@@ -477,7 +477,7 @@ const BOWGAIN = 1.38;
 /* the reel's bow sits at the same average tone as this render but with more
    range in it (its dither takes the darks down and the crests up), so the
    stops are opened up about the bow's own mean before the gain goes on */
-const BOWMEAN = [160, 130, 88], BOWCONTRAST = 1.34;
+const BOWMEAN = [160, 130, 88], BOWCONTRAST = 1.45;
 function bowStop(c, a) {
   const r = Math.min(255, Math.round((BOWMEAN[0] + (c[0] - BOWMEAN[0]) * BOWCONTRAST) * BOWGAIN));
   const g = Math.min(255, Math.round((BOWMEAN[1] + (c[1] - BOWMEAN[1]) * BOWCONTRAST) * BOWGAIN));
@@ -485,6 +485,21 @@ function bowStop(c, a) {
   return a === undefined ? 'rgb(' + r + ',' + g + ',' + b + ')'
                          : 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
 }
+
+/* crease lines traced off the same frames as the outlines: each was found by
+   following the dark ridge of the blurred frame down the part, so the folds
+   sit where the reel's folds are. Bow-local px. */
+const BOWCREASE = {
+  T: [
+    [[-12, 28], [-23, 52], [-31, 76], [-29, 100], [-31, 124], [-36, 148], [-49, 172], [-60, 196], [-67, 220], [-75, 244], [-81, 268]],
+    [[5, 184], [17, 192], [24, 200], [30, 208], [35, 216], [42, 224], [48, 232], [54, 240], [60, 248], [64, 256], [67, 264], [70, 272], [73, 280]],
+    [[-62, 128], [-66, 136], [-71, 144], [-75, 152], [-81, 160], [-91, 168], [-99, 176], [-106, 184], [-112, 192], [-117, 200], [-121, 208], [-128, 216]],
+    [[-31, 168], [-35, 172], [-31, 176], [-29, 180], [-29, 184], [-29, 188], [-30, 192], [-31, 196], [-32, 200], [-33, 204], [-35, 208]]
+  ],
+  R: [
+    [[88, -54], [79, -50], [71, -46], [64, -42], [58, -38], [52, -34], [46, -30], [39, -26], [31, -22]]
+  ]
+};
 
 function bowrgb(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
 function bowrgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
@@ -536,6 +551,57 @@ function bowRim() {
   ctx.stroke();
 }
 
+/* a crease or a crest: a stroke that fades at both edges, so it reads as a
+   fold in the cloth rather than a line painted on it */
+function bowFold(pts, col, a, w, ox, oy) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0] + ox, pts[0][1] + oy);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) * 0.5 + ox, my = (pts[i][1] + pts[i + 1][1]) * 0.5 + oy;
+    ctx.quadraticCurveTo(pts[i][0] + ox, pts[i][1] + oy, mx, my);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0] + ox, last[1] + oy);
+  ctx.strokeStyle = 'rgba(' + col + ',' + a + ')';
+  ctx.lineWidth = w;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+}
+
+/* the fine stipple the reel's bow carries and the flowers already carry here:
+   a 4px dot grid drawn inside the bow's own clip and blended by the tone
+   underneath, so it reads as texture on cloth, not as grain over it */
+const BOWDOT = (function () {
+  const S = 32;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const g = c.getContext('2d');
+  let seed = 7717;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let y = 0; y < S; y += 4) {
+    for (let x = 0; x < S; x += 4) {
+      const r = rnd();
+      if (r < 0.14) continue;
+      const a = 0.35 + 0.5 * rnd();
+      g.fillStyle = 'rgba(255,252,240,' + a.toFixed(2) + ')';
+      g.fillRect(x + (rnd() < 0.5 ? 0 : 1), y + (rnd() < 0.5 ? 0 : 1), 1.4, 1.4);
+    }
+  }
+  return c;
+})();
+let BOWDOTPAT = null;
+
+function bowStipple() {
+  if (!BOWDOTPAT) { try { BOWDOTPAT = ctx.createPattern(BOWDOT, 'repeat'); } catch (e) { BOWDOTPAT = null; } }
+  if (!BOWDOTPAT) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = BOWDOTPAT;
+  ctx.fillRect(-210, -150, 430, 500);
+  ctx.restore();
+}
+
 function drawBow(t, appear, gold) {
     const sway = Math.sin(t * 0.62) * 0.008 + Math.sin(t * 1.31 + 1.1) * 0.004;
   const lift = Math.sin(t * 0.83 + 0.4) * 1.6;
@@ -579,10 +645,10 @@ function drawBow(t, appear, gold) {
     tg.addColorStop(0.45, bowStop([185, 170, 118]));
     tg.addColorStop(0.51, bowStop([173, 132, 85]));
     tg.addColorStop(0.60, bowStop([176, 145, 100]));
-    tg.addColorStop(0.69, bowStop([175, 117, 65]));
-    tg.addColorStop(0.80, bowStop([160, 106, 62]));
-    tg.addColorStop(0.90, bowStop([140, 92, 54]));
-    tg.addColorStop(1.00, bowStop([110, 72, 42]));
+    tg.addColorStop(0.69, bowStop([172, 124, 74]));
+    tg.addColorStop(0.80, bowStop([158, 112, 70]));
+    tg.addColorStop(0.90, bowStop([140, 98, 62]));
+    tg.addColorStop(1.00, bowStop([112, 80, 50]));
     ctx.fillStyle = tg;
     ctx.fill();
     ctx.save();
@@ -609,11 +675,17 @@ function drawBow(t, appear, gold) {
     f2b.addColorStop(1.00, 'rgba(40,24,12,0.16)');
     ctx.fillStyle = f2b;
     ctx.fillRect(-60, 40, 130, 300);
+    for (let i = 0; i < BOWCREASE.T.length; i++) {
+      const c = BOWCREASE.T[i];
+      bowFold(c, '30,18,8', 0.15, 15, 0, 0);
+      bowFold(c, '255,250,232', 0.13, 7, 9, -3);
+    }
     const f3 = ctx.createLinearGradient(0, 120, 0, 330);
     f3.addColorStop(0, 'rgba(0,0,0,0)');
     f3.addColorStop(1, 'rgba(0,0,0,0.16)');
     ctx.fillStyle = f3;
     ctx.fillRect(-200, 60, 400, 300);
+    bowStipple();
     ctx.restore();
     bowRim();
     ctx.restore();
@@ -621,24 +693,37 @@ function drawBow(t, appear, gold) {
 
   /* ---- the knot: the small wrap where the two loops meet ---- */
   const kb = bowShape('K', t);
+  /* the reel's knot is a small dark wrap that the loops almost close over */
+  ctx.save();
+  ctx.translate(0, 14);
+  ctx.scale(0.84, 0.72);
+  ctx.translate(0, -14);
   bowPath(kb, 1, 1);
   const kg = ctx.createLinearGradient(-72, 0, 36, 0);
-  kg.addColorStop(0.00, bowStop([118, 84, 52]));
-  kg.addColorStop(0.22, bowStop([158, 110, 68]));
-  kg.addColorStop(0.50, bowStop([112, 76, 46]));
-  kg.addColorStop(0.78, bowStop([66, 44, 26]));
-  kg.addColorStop(1.00, bowStop([50, 32, 17]));
+  kg.addColorStop(0.00, bowStop([84, 58, 34]));
+  kg.addColorStop(0.22, bowStop([104, 72, 44]));
+  kg.addColorStop(0.50, bowStop([78, 52, 30]));
+  kg.addColorStop(0.78, bowStop([46, 30, 16]));
+  kg.addColorStop(1.00, bowStop([36, 22, 12]));
   ctx.fillStyle = kg;
   ctx.fill();
   ctx.save();
   ctx.clip();
   const kh = ctx.createLinearGradient(0, 6, 0, 40);
-  kh.addColorStop(0.00, 'rgba(255,250,232,0.22)');
-  kh.addColorStop(0.30, 'rgba(255,248,226,0.05)');
-  kh.addColorStop(0.62, 'rgba(20,12,4,0.20)');
-  kh.addColorStop(1.00, 'rgba(20,12,4,0.45)');
+  kh.addColorStop(0.00, 'rgba(255,250,232,0.12)');
+  kh.addColorStop(0.30, 'rgba(255,248,226,0.02)');
+  kh.addColorStop(0.62, 'rgba(20,12,4,0.26)');
+  kh.addColorStop(1.00, 'rgba(20,12,4,0.50)');
   ctx.fillStyle = kh;
   ctx.fillRect(-90, 0, 180, 60);
+  /* the hot spot on the knot's top edge */
+  const ks = ctx.createRadialGradient(-16, 12, 0, -16, 12, 24);
+  ks.addColorStop(0.00, 'rgba(255,252,238,0.16)');
+  ks.addColorStop(0.50, 'rgba(255,248,226,0.14)');
+  ks.addColorStop(1.00, 'rgba(255,246,220,0)');
+  ctx.fillStyle = ks;
+  ctx.fillRect(-42, -12, 60, 50);
+  ctx.restore();
   ctx.restore();
   bowRim();
 
@@ -718,6 +803,19 @@ function drawBow(t, appear, gold) {
         ctx.fillStyle = d;
         ctx.fillRect(-200, -140, 220, 200);
       }
+      /* the bands that run from the knot out to the outer edge: a lit crest
+         on each with a crease between, which is what stops the loop reading
+         flat inside the traced outline */
+      const bands = side
+        ? [[[22, -16], [80, -46], [160, -56]], [[22, -4], [86, -16], [172, -24]], [[24, 8], [86, 14], [168, 18]]]
+        : [[[-14, -14], [-70, -40], [-140, -64]], [[-14, -4], [-72, -14], [-150, -30]], [[-16, 6], [-70, 14], [-140, 26]]];
+      for (let i = 0; i < bands.length; i++) {
+        const b = bands[i];
+        bowFold(b, '255,250,232', 0.17, 9, 0, -3);
+        bowFold(b, '30,18,8', 0.20, 8, 0, 7);
+      }
+      /* the crease the frame shows on the right loop, traced from it */
+      if (side) for (const c of BOWCREASE.R) bowFold(c, '40,24,12', 0.17, 9, 0, 0);
       /* the loop darkens where it goes behind the knot */
       const kg = ctx.createLinearGradient(-20, 0, 30, 0);
       if (side) {
@@ -729,6 +827,29 @@ function drawBow(t, appear, gold) {
       }
       ctx.fillStyle = kg;
       ctx.fillRect(-40, -140, 90, 200);
+      /* the small hot highlights the reel puts on the fold crests and along
+         the outer edge */
+      const spots = side
+        ? [[112, -84, 26, 0.55], [112, -44, 22, 0.62], [166, -50, 18, 0.44]]
+        : [[-108, -100, 26, 0.55], [-58, -70, 22, 0.46], [-148, -58, 18, 0.40]];
+      for (const sp2 of spots) {
+        const g2 = ctx.createRadialGradient(sp2[0], sp2[1], 0, sp2[0], sp2[1], sp2[2]);
+        g2.addColorStop(0.00, 'rgba(255,253,242,' + sp2[3].toFixed(3) + ')');
+        g2.addColorStop(0.45, 'rgba(255,250,232,' + (sp2[3] * 0.32).toFixed(3) + ')');
+        g2.addColorStop(1.00, 'rgba(255,248,226,0)');
+        ctx.fillStyle = g2;
+        ctx.fillRect(sp2[0] - sp2[2], sp2[1] - sp2[2], sp2[2] * 2, sp2[2] * 2);
+      }
+      /* the rim light the frame carries along the outer edge of each loop */
+      const rimG = ctx.createLinearGradient(0, -120, 0, 40);
+      rimG.addColorStop(0.00, 'rgba(255,252,240,0.00)');
+      rimG.addColorStop(0.30, 'rgba(255,252,240,0.20)');
+      rimG.addColorStop(0.60, 'rgba(255,250,232,0.10)');
+      rimG.addColorStop(1.00, 'rgba(255,248,226,0.00)');
+      ctx.strokeStyle = rimG;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      bowStipple();
       ctx.restore();
       bowRim();
     }
