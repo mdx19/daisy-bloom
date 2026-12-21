@@ -52,33 +52,20 @@ resize();
    x/y are absolute in the design frame. depth 1 sits behind and is dimmed.
    openAt staggers the heads so the dome opens from the outer, low heads in. */
 const FLOWERS = [
-  { x: 362, y: 87, r: 103, n: 32, spin: 0.30, openAt: 2.62, phase: 0.0, depth: 0.16 },
-  { x: 478, y: 72, r: 102, n: 30, spin: 0.86, openAt: 2.48, phase: 1.7, depth: 0.10 },
-  { x: 598, y: 83, r: 80, n: 31, spin: 0.12, openAt: 2.70, phase: 3.1, depth: 0.14 },
-  { x: 692, y: 106, r: 107, n: 29, spin: 0.52, openAt: 2.56, phase: 4.4, depth: 0.20 },
-  { x: 289, y: 210, r: 101, n: 31, spin: 0.94, openAt: 2.30, phase: 5.6, depth: 0.28 },
-  { x: 421, y: 193, r: 100, n: 33, spin: 0.20, openAt: 2.40, phase: 2.4, depth: 0.12 },
-  { x: 516, y: 210, r: 113, n: 31, spin: 0.68, openAt: 2.34, phase: 0.9, depth: 0.18 },
-  { x: 641, y: 201, r: 78, n: 30, spin: 0.36, openAt: 2.44, phase: 3.8, depth: 0.16 },
-  { x: 775, y: 227, r: 91, n: 27, spin: 0.78, openAt: 2.24, phase: 1.1, depth: 0.34 },
-  { x: 250, y: 330, r: 95, n: 27, spin: 0.08, openAt: 2.14, phase: 5.0, depth: 0.42 },
-  { x: 384, y: 317, r: 93, n: 32, spin: 0.62, openAt: 2.22, phase: 2.8, depth: 0.20 },
-  { x: 488, y: 332, r: 125, n: 34, spin: 0.44, openAt: 2.28, phase: 0.4, depth: 0.10 },
-  { x: 616, y: 317, r: 85, n: 30, spin: 0.90, openAt: 2.16, phase: 4.1, depth: 0.18 },
-  { x: 748, y: 313, r: 83, n: 28, spin: 0.26, openAt: 2.06, phase: 3.3, depth: 0.38 },
-  { x: 295, y: 423, r: 114, n: 30, spin: 0.72, openAt: 1.98, phase: 3.6, depth: 0.30 },
-  { x: 424, y: 412, r: 93, n: 32, spin: 0.40, openAt: 2.04, phase: 1.3, depth: 0.16 },
-  { x: 556, y: 429, r: 118, n: 33, spin: 0.56, openAt: 2.10, phase: 5.2, depth: 0.14 },
-  { x: 663, y: 422, r: 85, n: 28, spin: 0.84, openAt: 1.94, phase: 2.1, depth: 0.34 },
-  { x: 363, y: 514, r: 76, n: 28, spin: 0.18, openAt: 1.86, phase: 0.7, depth: 0.44 },
-  { x: 489, y: 506, r: 117, n: 30, spin: 0.66, openAt: 1.90, phase: 4.7, depth: 0.38 },
-  { x: 595, y: 516, r: 82, n: 27, spin: 0.34, openAt: 1.82, phase: 2.6, depth: 0.46 },
-  { x: 344, y: 274, r: 82, n: 26, spin: 0.48, openAt: 2.20, phase: 1.9, depth: 0.40 },
-  { x: 703, y: 272, r: 81, n: 26, spin: 0.22, openAt: 2.12, phase: 3.9, depth: 0.44 },
-  { x: 463, y: 144, r: 65, n: 26, spin: 0.76, openAt: 2.52, phase: 0.2, depth: 0.24 },
-  { x: 653, y: 144, r: 94, n: 26, spin: 0.14, openAt: 2.46, phase: 5.4, depth: 0.26 },
-  { x: 437, y: 364, r: 86, n: 27, spin: 0.60, openAt: 2.18, phase: 4.9, depth: 0.22 },
-  { x: 583, y: 360, r: 80, n: 26, spin: 0.28, openAt: 2.12, phase: 1.5, depth: 0.24 },
+  { x: 634, y: 89, r: 124, n: 35, spin: 0.12, openAt: 2.70, phase: 3.1, depth: 0.18 },
+  { x: 357, y: 220, r: 120, n: 34, spin: 0.52, openAt: 2.30, phase: 4.4, depth: 0.26 },
+  { x: 460, y: 205, r: 134, n: 37, spin: 0.94, openAt: 2.40, phase: 5.6, depth: 0.12 },
+  { x: 591, y: 220, r: 130, n: 36, spin: 0.20, openAt: 2.34, phase: 2.4, depth: 0.16 },
+  { x: 695, y: 247, r: 113, n: 32, spin: 0.68, openAt: 2.22, phase: 0.9, depth: 0.36 },
+  { x: 326, y: 372, r: 107, n: 31, spin: 0.36, openAt: 2.14, phase: 3.8, depth: 0.44 },
+  { x: 426, y: 359, r: 128, n: 35, spin: 0.78, openAt: 2.24, phase: 1.1, depth: 0.14 },
+  { x: 556, y: 374, r: 136, n: 38, spin: 0.08, openAt: 2.28, phase: 5.0, depth: 0.10 },
+  { x: 658, y: 369, r: 120, n: 34, spin: 0.62, openAt: 2.16, phase: 2.8, depth: 0.30 },
+  { x: 746, y: 408, r: 97, n: 28, spin: 0.44, openAt: 2.06, phase: 0.4, depth: 0.52 },
+  { x: 380, y: 515, r: 116, n: 33, spin: 0.90, openAt: 1.98, phase: 4.1, depth: 0.34 },
+  { x: 487, y: 493, r: 130, n: 36, spin: 0.26, openAt: 2.04, phase: 3.3, depth: 0.20 },
+  { x: 618, y: 484, r: 114, n: 32, spin: 0.72, openAt: 1.94, phase: 1.3, depth: 0.40 },
+  { x: 466, y: 609, r: 103, n: 30, spin: 0.40, openAt: 1.86, phase: 5.2, depth: 0.50 },
 ];
 
 /* stems: quadratic curves from the gathering point out to each head */
@@ -121,8 +108,8 @@ function petalSprite(warm, dark) {
   } else if (warm) {
     grd.addColorStop(0.00, '#3c1d04');
     grd.addColorStop(0.18, '#7c4610');
-    grd.addColorStop(0.58, '#bb7a1e');
-    grd.addColorStop(1.00, '#d9942e');
+    grd.addColorStop(0.58, '#c07d1d');
+    grd.addColorStop(1.00, '#e39b2c');
   } else {
     grd.addColorStop(0.00, '#8e8574');
     grd.addColorStop(0.16, '#b9b09d');
@@ -596,7 +583,8 @@ function drawRibbon(t, open, gold) {
 }
 
 /* ---------- flowers ---------- */
-function drawFlower(f, t, open, warmMix, bud) {
+function drawFlower(f, t, open, warmMix, bud, occ) {
+  occ = occ || 0;
   if (open <= 0.004 && bud <= 0.01) return;
   const sway = Math.sin(t * 1.05 + f.phase) * 5 + Math.sin(t * 2.31 + f.phase * 1.7) * 2;
   const bob = Math.cos(t * 1.38 + f.phase) * 4;
@@ -608,7 +596,7 @@ function drawFlower(f, t, open, warmMix, bud) {
   const o = open * open * (3 - 2 * open);
   const droop = warmMix * 0.55;
   const scale = lerp(0.66, 1, o);
-  const petalLen = f.r * 1.02 * lerp(0.46, 1.0, o) * (1 - 0.10 * droop);
+  const petalLen = f.r * 1.12 * lerp(0.46, 1.0, o) * (1 - 0.10 * droop);
   const petalWid = petalLen * lerp(1.30, 0.46, o);
   const tuck = (1 - o) * 0.52;
   const vis = Math.max(o, bud * 0.98);
@@ -654,7 +642,7 @@ function drawFlower(f, t, open, warmMix, bud) {
       const a = f.spin + (i / N) * TAU + Math.sin(t * 1.85 + i * 0.7 + f.phase) * 0.010 + swirl;
       const back = Math.sin(a) < 0;
       if ((pass === 0) !== back) continue;
-      const jitter = 0.84 + 0.26 * (0.5 + 0.5 * Math.sin(i * 12.9898 + f.phase * 3.1)) + 0.06 * Math.sin(i * 4.7);
+      const jitter = 0.72 + 0.44 * (0.5 + 0.5 * Math.sin(i * 12.9898 + f.phase * 3.1)) + 0.09 * Math.sin(i * 4.7);
       const sag = droop * Math.max(0, Math.sin(a)) * 0.10;
       const h = petalLen * jitter * (1 + sag);
       // per-petal light: petals turned away from the key light sink into shadow,
@@ -671,6 +659,11 @@ function drawFlower(f, t, open, warmMix, bud) {
         if (warmMix > 0.02) {
           ctx.globalAlpha = baseA * warmMix * 0.62 * Math.pow(1 - lit, 1.3) * (back ? 1.15 : 0.9);
           ctx.drawImage(PETAL_DARK, -petalWid / 2, -h, petalWid, h);
+          // a thin bright rim where the light catches the petal edge
+          ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = baseA * warmMix * 0.34 * Math.pow(lit, 2.2);
+          ctx.drawImage(PETAL_WARM, -petalWid * 0.46, -h * 0.98, petalWid * 0.92, h * 0.98);
+          ctx.globalCompositeOperation = 'source-over';
         }
       }
       ctx.restore();
@@ -693,8 +686,8 @@ function drawFlower(f, t, open, warmMix, bud) {
     ctx.restore();
   }
 
-  const cr = f.r * 0.34 * lerp(0.30, 1, o);
-  ctx.globalAlpha = dim * vis;
+  const cr = f.r * 0.34 * lerp(0.30, 1, o) * (1 - 0.42 * occ);
+  ctx.globalAlpha = dim * vis * (1 - 0.5 * occ);
   ctx.drawImage(CENTRE, -cr, -cr, cr * 2, cr * 2);
   ctx.beginPath();
   ctx.arc(-cr * 0.26, -cr * 0.28, cr * 0.46, 0, TAU);
@@ -1057,14 +1050,36 @@ function drawBouquet(t, warmMix) {
       [100, 852, -0.32, 70], [-30, 846, -2.10, 62], [34, 872, -1.10, 56]
     ];
     for (const [x, y, a, sz] of L) drawLeaf(BASE.x + x, y, a, sz, la * 0.85);
+    // foliage up among the heads, so green shows in the gaps near the bow
+    const L2 = [
+      [-208, 646, -2.30, 104], [176, 660, -0.78, 96], [-150, 706, -2.62, 88],
+      [150, 720, -0.50, 84], [-84, 690, -1.85, 78], [96, 700, -1.30, 74],
+      [-250, 596, -2.85, 74], [212, 610, -0.24, 70]
+    ];
+    for (const [x, y, a, sz] of L2) drawLeaf(BASE.x + x, y, a, sz, la * 0.62);
   }
 
-  const order = FLOWERS.map((f, i) => i).sort((a, b) => (FLOWERS[a].y + FLOWERS[a].depth * 90) - (FLOWERS[b].y + FLOWERS[b].depth * 90));
+  const key = i => FLOWERS[i].y + FLOWERS[i].depth * 90;
+  const order = FLOWERS.map((f, i) => i).sort((a, b) => key(a) - key(b));
+  const rank = {};
+  order.forEach((i, k) => { rank[i] = k; });
+  // a head drawn in front buries the centre of the one behind it
+  const occ = {};
+  FLOWERS.forEach((f, i) => {
+    let o = 0;
+    FLOWERS.forEach((g, j) => {
+      if (rank[j] <= rank[i]) return;
+      const d = Math.hypot(g.x - f.x, g.y - f.y);
+      const reach = g.r * 1.12;
+      if (d < reach) o += smoothstep(1.0, 0.45, d / reach) * (1 - g.depth * 0.5);
+    });
+    occ[i] = Math.min(0.95, o);
+  });
   for (const i of order) {
     const f = FLOWERS[i];
     const st = STEMS[i];
     drawFlower(f, t, smoothstep(f.openAt, f.openAt + 1.05, t), warmMix,
-      smoothstep(st.growAt + 0.42, st.growAt + 0.92, t));
+      smoothstep(st.growAt + 0.42, st.growAt + 0.92, t), occ[i]);
   }
 
   drawRibbon(t, smoothstep(2.35, 3.55, t), warmMix);
