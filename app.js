@@ -73,7 +73,8 @@ const STEMS = FLOWERS.map((f, i) => ({
   f, i,
   cx: BASE.x + (f.x - BASE.x) * 0.16,
   cy: BASE.y + (f.y - BASE.y) * 0.66,
-  w: 8.0 + f.r * 0.034,
+  w: 7.2 + f.r * 0.032 + (i % 3) * 0.9,
+  tone: ['#2b5622', '#33662a', '#3c7430', '#46803a', '#2a4f1f'][i % 5],
   growAt: 0.18 + i * 0.052,
   lean: (i % 2 ? 1 : -1) * (14 + (i * 7) % 18)
 }));
@@ -294,56 +295,107 @@ function qpoint(s, p) {
   };
 }
 
+/* stems: each one a separate stalk - its own thickness, its own green, a dark
+   edge that parts it from the next, and a lit core down the side facing the light */
 function drawStem(s, p) {
   if (p <= 0.001) return;
-  const steps = 20;
-  ctx.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const q = qpoint(s, (i / steps) * p);
-    i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
-  }
+  const steps = 22;
+  const trace = dx => {
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const q = qpoint(s, (i / steps) * p);
+      if (i) ctx.lineTo(q.x + dx, q.y); else ctx.moveTo(q.x + dx, q.y);
+    }
+  };
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#16301a';
+  trace(0);
+  ctx.strokeStyle = 'rgba(5,14,7,0.95)';
+  ctx.lineWidth = s.w + 2.4;
+  ctx.stroke();
+  trace(0);
+  ctx.strokeStyle = s.tone;
   ctx.lineWidth = s.w;
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(52,94,46,0.9)';
-  ctx.lineWidth = s.w * 0.62;
+  trace(s.w * 0.30);
+  ctx.strokeStyle = 'rgba(9,24,10,0.55)';
+  ctx.lineWidth = s.w * 0.44;
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(186,222,150,0.20)';
-  ctx.lineWidth = s.w * 0.20;
+  trace(-s.w * 0.26);
+  ctx.strokeStyle = 'rgba(200,228,152,0.26)';
+  ctx.lineWidth = s.w * 0.28;
+  ctx.stroke();
+  trace(-s.w * 0.40);
+  ctx.strokeStyle = 'rgba(232,246,190,0.13)';
+  ctx.lineWidth = s.w * 0.12;
   ctx.stroke();
 }
 
-/* the gathered handle: stems packed tight under the bow, cut square */
+/* the gathered handle: every stalk a separate strand with its own thickness,
+   its own green, a lit side and a shadow side, and its own cut end */
 function drawBundle(t, amount) {
   if (amount <= 0.01) return;
-  const top = 688, bottom = BASE.y + 4;
+  const top = 676, bottom = BASE.y + 6;
   ctx.save();
   ctx.globalAlpha *= amount;
   const rnd = mulberry32(31337);
-  for (let i = 0; i < 30; i++) {
-    const u = (i + 0.5) / 30;
-    const x0 = BASE.x + (u - 0.5) * 62;
-    const x1 = BASE.x + (u - 0.5) * 128 + (rnd() - 0.5) * 8;
-    const bend = (rnd() - 0.5) * 12;
-    ctx.beginPath();
-    ctx.moveTo(x0, top);
-    ctx.quadraticCurveTo((x0 + x1) / 2 + bend, (top + bottom) / 2, x1, bottom - 2);
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(28,54,26,0.95)' : 'rgba(52,96,44,0.95)';
-    ctx.lineWidth = 6.5 + (i % 4) * 1.6;
+  const strands = [];
+  for (let i = 0; i < 38; i++) {
+    const u = (i + 0.5) / 38;
+    strands.push({
+      x0: BASE.x + (u - 0.5) * 56 + (rnd() - 0.5) * 6,
+      x1: BASE.x + (u - 0.5) * 134 + (rnd() - 0.5) * 18,
+      bend: (rnd() - 0.5) * 26,
+      w: 3.4 + rnd() * 3.6,
+      endY: bottom - rnd() * 58,
+      tone: rnd()
+    });
+  }
+  strands.sort((a, b) => a.endY - b.endY);
+
+  const greens = ['#1f471c', '#285423', '#336329', '#3f7230', '#4d8238', '#5f9443'];
+  for (const s of strands) {
+    const midY = (top + s.endY) / 2;
+    const cx = (s.x0 + s.x1) / 2 + s.bend;
+    const trace = dx => {
+      ctx.beginPath();
+      ctx.moveTo(s.x0 + dx, top);
+      ctx.quadraticCurveTo(cx + dx, midY, s.x1 + dx, s.endY);
+    };
     ctx.lineCap = 'round';
+    // the dark between strands, so each one reads on its own
+    trace(0);
+    ctx.strokeStyle = 'rgba(3,10,5,0.92)';
+    ctx.lineWidth = s.w + 2.6;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x0 + 1.6, top);
-    ctx.quadraticCurveTo((x0 + x1) / 2 + bend + 1.6, (top + bottom) / 2, x1 + 1.6, bottom - 4);
-    ctx.strokeStyle = 'rgba(176,214,140,0.16)';
-    ctx.lineWidth = 1.7;
+    const gi = Math.min(greens.length - 1, Math.floor(s.tone * greens.length));
+    trace(0);
+    ctx.strokeStyle = greens[gi];
+    ctx.lineWidth = s.w;
     ctx.stroke();
-    // the cut ends catch a little warm light
+    trace(s.w * 0.34);
+    ctx.strokeStyle = 'rgba(8,22,9,0.52)';
+    ctx.lineWidth = s.w * 0.40;
+    ctx.stroke();
+    trace(-s.w * 0.28);
+    ctx.strokeStyle = 'rgba(198,226,150,' + (0.18 + 0.18 * s.tone).toFixed(3) + ')';
+    ctx.lineWidth = s.w * 0.26;
+    ctx.stroke();
+    // the cut end: a pale straw face with a darker rim
+    ctx.save();
+    ctx.translate(s.x1, s.endY);
+    ctx.rotate((s.tone - 0.5) * 0.5);
     ctx.beginPath();
-    ctx.ellipse(x1, bottom - 1, 5.0, 3.8, 0, 0, TAU);
-    ctx.fillStyle = 'rgba(150,116,58,0.85)';
+    ctx.ellipse(0, 0, s.w * 0.74, s.w * 0.58, 0, 0, TAU);
+    const cg = ctx.createLinearGradient(-s.w * 0.6, -s.w * 0.4, s.w * 0.6, s.w * 0.4);
+    cg.addColorStop(0, '#cba867');
+    cg.addColorStop(0.55, '#a37c3c');
+    cg.addColorStop(1, '#6a4c1e');
+    ctx.fillStyle = cg;
     ctx.fill();
+    ctx.strokeStyle = 'rgba(34,22,6,0.7)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -374,10 +426,278 @@ function drawLeaf(x, y, ang, size, alpha) {
   ctx.restore();
 }
 
-/* ---------- champagne silk ribbon ----------
-   Broad satin loops, a wrap at the knot, two long straps that fold down
-   over the handle, and a specular that travels as the bow sways. */
-const SILK = ['#3a2410', '#8a6032', '#b98c58', '#e3cba4', '#201204'];
+/* ---------- satin ribbon ----------
+   Real cloth: a fine satin ribbing that runs across each piece's length, a
+   lit crest and a rolled edge across its width, a fold crease where the
+   ribbon turns over, and a specular that travels as the bow sways. */
+const SILK = ['#2a1606', '#5e3413', '#9c6636', '#c9894e', '#f0c79a'];
+
+const SATIN_TILE = (function () {
+  const S = 6;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, S);
+  grd.addColorStop(0.00, 'rgba(255,255,255,0.00)');
+  grd.addColorStop(0.18, 'rgba(255,250,240,0.46)');
+  grd.addColorStop(0.40, 'rgba(255,255,255,0.00)');
+  grd.addColorStop(0.62, 'rgba(0,0,0,0.22)');
+  grd.addColorStop(0.82, 'rgba(255,255,255,0.00)');
+  grd.addColorStop(1.00, 'rgba(0,0,0,0.08)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  return c;
+})();
+
+/* the ribbing, laid so the ribs run across the piece's length */
+function satinRibs(angle, alpha) {
+  let pat = null;
+  try { pat = ctx.createPattern(SATIN_TILE, 'repeat'); } catch (e) { pat = null; }
+  if (pat && pat.setTransform && typeof DOMMatrix === 'function') {
+    const cs = Math.cos(angle), sn = Math.sin(angle);
+    pat.setTransform(new DOMMatrix([cs, sn, -sn, cs, 0, 0]));
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = pat || 'rgba(255,255,255,0.05)';
+  ctx.fill();
+  ctx.restore();
+}
+
+function samplePts(fn, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(fn(i / (n - 1)));
+  return out;
+}
+
+function bandGeom(pts, widths) {
+  const n = pts.length, Ls = [], Rs = [], Ts = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let tx = b.x - a.x, ty = b.y - a.y;
+    const d = Math.hypot(tx, ty) || 1;
+    tx /= d; ty /= d;
+    Ts.push({ x: tx, y: ty });
+    const nx = -ty, ny = tx;
+    Ls.push({ x: pts[i].x + nx * widths[i], y: pts[i].y + ny * widths[i] });
+    Rs.push({ x: pts[i].x - nx * widths[i], y: pts[i].y - ny * widths[i] });
+  }
+  return { Ls, Rs, Ts };
+}
+
+function bandOutline(pts, widths, endCap) {
+  const g = bandGeom(pts, widths);
+  const n = pts.length;
+  ctx.beginPath();
+  ctx.moveTo(g.Ls[0].x, g.Ls[0].y);
+  for (let i = 1; i < n; i++) ctx.lineTo(g.Ls[i].x, g.Ls[i].y);
+  if (endCap === 'v') {
+    const t = g.Ts[n - 1];
+    ctx.lineTo(pts[n - 1].x - t.x * widths[n - 1] * 0.80, pts[n - 1].y - t.y * widths[n - 1] * 0.80);
+  } else {
+    ctx.lineTo(g.Rs[n - 1].x, g.Rs[n - 1].y);
+  }
+  for (let i = n - 1; i >= 0; i--) ctx.lineTo(g.Rs[i].x, g.Rs[i].y);
+  ctx.closePath();
+  return g;
+}
+
+/* one piece of satin cut to a closed shape: the lit crest and rolled edge
+   across its width, the ribbing across its length, fold creases, a specular,
+   and a lit edge on the light side with a shadowed edge on the other */
+function satinBlob(pathFn, o) {
+  o = o || {};
+  const ramp = o.ramp || SILK;
+  const mid = o.mid, cd = o.crossDir, ad = o.axisDir, span = o.span;
+  pathFn();
+
+  const cg = ctx.createLinearGradient(mid.x + cd.x * span, mid.y + cd.y * span,
+                                      mid.x - cd.x * span, mid.y - cd.y * span);
+  cg.addColorStop(0.00, ramp[1]);
+  cg.addColorStop(0.07, ramp[4]);
+  cg.addColorStop(0.17, '#f9e2c4');
+  cg.addColorStop(0.34, ramp[3]);
+  cg.addColorStop(0.68, ramp[2]);
+  cg.addColorStop(0.92, ramp[1]);
+  cg.addColorStop(1.00, ramp[0]);
+  ctx.fillStyle = cg;
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+
+  satinRibs(Math.atan2(ad.y, ad.x), o.ribs === undefined ? 1 : o.ribs);
+
+  // tone along the length: brighter where the cloth faces the light,
+  // deeper where it rolls away at the tip and into the knot
+  if (o.tone) {
+    const lg = ctx.createLinearGradient(o.toneFrom.x, o.toneFrom.y, o.toneTo.x, o.toneTo.y);
+    for (const st of o.tone) {
+      const v = st[1];
+      lg.addColorStop(clamp(st[0], 0, 1), v >= 0
+        ? 'rgba(255,246,226,' + v.toFixed(3) + ')'
+        : 'rgba(22,11,2,' + (-v).toFixed(3) + ')');
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = lg;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // a fold: a crease with the cloth turning away on one side of it
+  if (o.folds) {
+    for (const f of o.folds) {
+      ctx.beginPath();
+      ctx.moveTo(f.x0, f.y0);
+      ctx.quadraticCurveTo(f.cx, f.cy, f.x1, f.y1);
+      ctx.strokeStyle = 'rgba(22,11,2,' + (f.dark || 0.34) + ')';
+      ctx.lineWidth = f.w || 3.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      const off = (f.off === undefined ? 7 : f.off);
+      ctx.beginPath();
+      ctx.moveTo(f.x0 + cd.x * off, f.y0 + cd.y * off);
+      ctx.quadraticCurveTo(f.cx + cd.x * off, f.cy + cd.y * off, f.x1 + cd.x * off, f.y1 + cd.y * off);
+      ctx.strokeStyle = 'rgba(255,248,232,' + (f.light || 0.16) + ')';
+      ctx.lineWidth = (f.w || 3.2) * 0.85;
+      ctx.stroke();
+    }
+  }
+
+  // the shadow the knot throws into the piece's root
+  if (o.root) {
+    const rg = ctx.createRadialGradient(o.root.x, o.root.y, 2, o.root.x, o.root.y, o.root.r);
+    rg.addColorStop(0, 'rgba(16,8,1,0.58)');
+    rg.addColorStop(0.6, 'rgba(16,8,1,0.20)');
+    rg.addColorStop(1, 'rgba(16,8,1,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(-420, -340, 840, 800);
+  }
+
+  // the specular: a long sheen down the lit face, not a round blob
+  if (o.spec) {
+    const sp = o.spec;
+    const rad = ctx.createRadialGradient(sp.x, sp.y, 1, sp.x, sp.y, sp.r);
+    rad.addColorStop(0, 'rgba(255,252,244,' + (sp.a || 0.5).toFixed(3) + ')');
+    rad.addColorStop(0.45, 'rgba(255,240,210,' + ((sp.a || 0.5) * 0.28).toFixed(3) + ')');
+    rad.addColorStop(1, 'rgba(255,232,190,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(Math.atan2(ad.y, ad.x));
+    ctx.scale(1, sp.flat || 0.3);
+    ctx.translate(-sp.x, -sp.y);
+    ctx.fillStyle = rad;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, sp.r, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  pathFn();
+  ctx.strokeStyle = 'rgba(255,250,238,' + (o.edge === undefined ? 0.20 : o.edge) + ')';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  pathFn();
+  ctx.strokeStyle = 'rgba(26,14,3,0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+}
+
+/* one piece of satin drawn as a band: used for the knot wrap */
+function satinPiece(pts, widths, o) {
+  o = o || {};
+  const n = pts.length;
+  const g = bandOutline(pts, widths, o.endCap);
+  const mi = Math.floor(n * 0.5);
+  const ramp = o.ramp || SILK;
+  const nx = -g.Ts[mi].y, ny = g.Ts[mi].x;
+  const toLight = (nx * Math.cos(LIGHT_A) + ny * Math.sin(LIGHT_A)) >= 0 ? 1 : -1;
+  const wm = widths[mi] * 1.25;
+  const cxm = pts[mi].x, cym = pts[mi].y;
+
+  const cg = ctx.createLinearGradient(cxm + nx * wm * toLight, cym + ny * wm * toLight,
+                                      cxm - nx * wm * toLight, cym - ny * wm * toLight);
+  cg.addColorStop(0.00, ramp[1]);
+  cg.addColorStop(0.08, ramp[4]);
+  cg.addColorStop(0.18, '#f9e2c4');
+  cg.addColorStop(0.36, ramp[3]);
+  cg.addColorStop(0.68, ramp[2]);
+  cg.addColorStop(0.92, ramp[1]);
+  cg.addColorStop(1.00, ramp[0]);
+  ctx.fillStyle = cg;
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  satinRibs(Math.atan2(g.Ts[mi].y, g.Ts[mi].x), o.ribs === undefined ? 1 : o.ribs);
+  if (o.tone) {
+    const lg = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[n - 1].x, pts[n - 1].y);
+    for (const st of o.tone) {
+      const v = st[1];
+      lg.addColorStop(clamp(st[0], 0, 1), v >= 0
+        ? 'rgba(255,246,226,' + v.toFixed(3) + ')'
+        : 'rgba(22,11,2,' + (-v).toFixed(3) + ')');
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = lg;
+    ctx.fill();
+    ctx.restore();
+  }
+  if (o.spec) {
+    const sp = o.spec;
+    const i = clamp(Math.round(sp.u * (n - 1)), 0, n - 1);
+    const px = pts[i].x + nx * widths[i] * (sp.off || 0) * toLight;
+    const py = pts[i].y + ny * widths[i] * (sp.off || 0) * toLight;
+    const rad = ctx.createRadialGradient(px, py, 1, px, py, sp.r || 60);
+    rad.addColorStop(0, 'rgba(255,252,244,' + (sp.a || 0.5).toFixed(3) + ')');
+    rad.addColorStop(0.45, 'rgba(255,240,210,' + ((sp.a || 0.5) * 0.28).toFixed(3) + ')');
+    rad.addColorStop(1, 'rgba(255,232,190,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.translate(px, py);
+    ctx.rotate(Math.atan2(g.Ts[i].y, g.Ts[i].x));
+    ctx.scale(1, sp.flat || 0.4);
+    ctx.translate(-px, -py);
+    ctx.fillStyle = rad;
+    ctx.beginPath();
+    ctx.arc(px, py, sp.r || 60, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (o.hot) {
+    const h = o.hot;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const w2 = widths[i] * h.off;
+      const x = pts[i].x + nx * w2 * toLight, y = pts[i].y + ny * w2 * toLight;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(255,252,242,' + h.a.toFixed(3) + ')';
+    ctx.lineWidth = h.w || 12;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  bandOutline(pts, widths, o.endCap);
+  ctx.strokeStyle = 'rgba(255,250,238,' + (o.edge === undefined ? 0.20 : o.edge) + ')';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  bandOutline(pts, widths, o.endCap);
+  ctx.strokeStyle = 'rgba(26,14,3,0.40)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+}
 
 function drawRibbon(t, open, gold) {
   if (open <= 0.01) return;
@@ -385,8 +705,7 @@ function drawRibbon(t, open, gold) {
   const lift = Math.sin(t * 0.58 + 0.4) * 4.0;
   const sheen = clamp(0.5 + 0.5 * Math.sin(t * 0.72 - 0.6), 0, 1);
   const s = lerp(0.34, 1.0, open) * 1.10;
-  const c0 = SILK[0], c1 = SILK[1], c2 = SILK[2], c3 = SILK[3], c4 = SILK[4];
-  const bright = 0.70 + 0.30 * gold;
+  const bright = 0.80 + 0.34 * gold;
 
   ctx.save();
   ctx.translate(BASE.x, 776 + lift);
@@ -407,178 +726,125 @@ function drawRibbon(t, open, gold) {
   ctx.fill();
   ctx.restore();
 
-  tail(-1); tail(1);
-  loop(-1); loop(1);
+  tail(1);
+  tail(-1);
+  loop(-1);
+  loop(1);
   knot();
   ctx.restore();
 
-  /* --- a hanging strap: folded, lit down one side, notched at the end --- */
+  /* a hanging strap: wide satin, a lengthwise fold, a notch cut in the end */
   function tail(dir) {
-    const tip = 298, swing = 66;
-    const path = () => {
-      ctx.beginPath();
-      ctx.moveTo(dir * 4, 10);
-      ctx.bezierCurveTo(dir * (swing * 0.55), 92, dir * (swing + 4), 210, dir * (swing - 6), tip);
-      ctx.lineTo(dir * (swing - 26), tip - 36);
-      ctx.lineTo(dir * (swing - 84), tip - 4);
-      ctx.bezierCurveTo(dir * (swing - 100), 200, dir * (swing - 54), 88, dir * -10, 10);
-      ctx.closePath();
-    };
-    path();
-    const g = ctx.createLinearGradient(dir * -20, 0, dir * (swing + 18), tip);
-    g.addColorStop(0.00, c4);
-    g.addColorStop(0.20, c1);
-    g.addColorStop(0.44, c2);
-    g.addColorStop(0.68, c1);
-    g.addColorStop(1.00, c0);
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    ctx.save();
-    ctx.clip();
-    // the fold down the middle of the strap
-    ctx.beginPath();
-    ctx.moveTo(dir * 6, 8);
-    ctx.bezierCurveTo(dir * (swing * 0.5), 88, dir * (swing - 26), 200, dir * (swing - 44), tip);
-    ctx.strokeStyle = 'rgba(34,20,4,0.50)';
-    ctx.lineWidth = 3.6;
-    ctx.stroke();
-    // lit panel outside the fold
-    ctx.beginPath();
-    ctx.moveTo(dir * 14, 10);
-    ctx.bezierCurveTo(dir * (swing * 0.60), 88, dir * (swing + 2), 200, dir * (swing - 2), tip - 6);
-    ctx.strokeStyle = 'rgba(255,246,224,' + (0.10 + 0.26 * sheen) * bright + ')';
-    ctx.lineWidth = 13;
-    ctx.stroke();
-    // shadow side
-    ctx.beginPath();
-    ctx.moveTo(dir * -14, 12);
-    ctx.bezierCurveTo(dir * (swing - 56), 88, dir * (swing - 72), 196, dir * (swing - 86), tip - 4);
-    ctx.strokeStyle = 'rgba(24,12,2,0.42)';
-    ctx.lineWidth = 9;
-    ctx.stroke();
-    ctx.restore();
-
-    path();
-    ctx.strokeStyle = 'rgba(30,18,4,0.32)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    const wob = Math.sin(t * 0.9 + dir * 1.1) * 2.5;
+    const run = dir > 0 ? 262 : 276;
+    const pts = samplePts(u => ({
+      x: dir * (14 + 34 * u + 5 * u * u) + wob * u * u,
+      y: 4 + run * u
+    }), 18);
+    const widths = pts.map((p, i) => {
+      const u = i / (pts.length - 1);
+      return 25 + 8 * Math.sin(u * Math.PI * 0.8) - 2 * u;
+    });
+    satinPiece(pts, widths, {
+      endCap: 'v',
+      tone: [[0, -0.50], [0.10, -0.30], [0.24, -0.08], [0.42, 0.05], [0.64, 0.10], [0.84, 0.02], [1, -0.12]],
+      root: 1,
+      fold: { off: dir * 0.34, dark: 0.34, light: 0.16 + 0.08 * sheen, w: 3.4, lw: 8, lw2: 2.6 },
+      spec: { u: 0.34, off: 0.40, r: 96, a: (0.26 + 0.30 * sheen) * bright, flat: 0.16 },
+      hot: { off: 0.62, w: 13, a: (0.06 + 0.09 * sheen) * bright },
+      creases: [
+        { u: 0.34, w: 3.0, dark: 0.22, light: 0.6, lightA: 0.10, bend: 5 },
+        { u: 0.70, w: 2.4, dark: 0.16, light: 0.5, lightA: 0.07, bend: -4 }
+      ]
+    });
   }
 
-  /* --- one loop of the bow: bellied silk, creased toward the knot --- */
+  /* one loop of the bow: a shell of satin that leaves the knot, bellies out
+     and turns over at the outer tip */
   function loop(dir) {
     const tip = Math.sin(t * 1.02 + dir * 1.3) * 0.030;
     ctx.save();
-    ctx.translate(0, -16);
+    ctx.translate(0, -14);
     ctx.rotate(tip);
     const path = () => {
       ctx.beginPath();
-      ctx.moveTo(dir * 2, -14);
-      ctx.bezierCurveTo(dir * 58, -80, dir * 138, -96, dir * 174, -48);
-      ctx.bezierCurveTo(dir * 196, -16, dir * 184, 28, dir * 156, 44);
-      ctx.bezierCurveTo(dir * 108, 66, dir * 44, 54, dir * 2, 26);
+      ctx.moveTo(dir * 2, -12);
+      ctx.bezierCurveTo(dir * 56, -78, dir * 136, -94, dir * 172, -46);
+      ctx.bezierCurveTo(dir * 194, -14, dir * 182, 26, dir * 154, 42);
+      ctx.bezierCurveTo(dir * 106, 62, dir * 42, 50, dir * 2, 24);
       ctx.closePath();
     };
-    path();
-    const g = ctx.createLinearGradient(0, -10, dir * 180, 8);
-    g.addColorStop(0.00, c4);
-    g.addColorStop(0.16, c1);
-    g.addColorStop(0.44, c2);
-    g.addColorStop(0.72, c3);
-    g.addColorStop(1.00, c1);
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    ctx.save();
-    ctx.clip();
-    const belly = ctx.createRadialGradient(dir * 114, -36, 10, dir * 102, -16, 146);
-    belly.addColorStop(0, 'rgba(255,250,232,' + (0.12 + 0.26 * sheen) * bright + ')');
-    belly.addColorStop(0.55, 'rgba(255,238,204,0.04)');
-    belly.addColorStop(1, 'rgba(30,18,4,0.40)');
-    ctx.fillStyle = belly;
-    ctx.fillRect(-220, -150, 440, 250);
-
-    // creases running out of the knot
-    for (let k = 0; k < 3; k++) {
-      const u = (k + 1) / 4;
-      const x1 = dir * (114 + u * 66), y1 = -70 + u * 116;
-      ctx.beginPath();
-      ctx.moveTo(dir * 6, -8 + u * 16);
-      ctx.quadraticCurveTo(dir * (74 + u * 20), -48 + u * 76, x1, y1);
-      ctx.strokeStyle = 'rgba(28,16,2,' + (0.26 - 0.06 * u) + ')';
-      ctx.lineWidth = 5.0 - u * 1.8;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(dir * 6 + dir * 8, -6 + u * 16);
-      ctx.quadraticCurveTo(dir * (74 + u * 20) + dir * 8, -46 + u * 76, x1 + dir * 9, y1);
-      ctx.strokeStyle = 'rgba(255,248,226,0.13)';
-      ctx.lineWidth = 3.4;
-      ctx.stroke();
-    }
-
-    const inner = ctx.createRadialGradient(dir * 10, 8, 4, dir * 10, 8, 104);
-    inner.addColorStop(0, 'rgba(20,10,0,0.62)');
-    inner.addColorStop(1, 'rgba(20,10,0,0)');
-    ctx.fillStyle = inner;
-    ctx.fillRect(-220, -150, 440, 250);
-
-    // travelling specular along the top of the loop
-    const hx = dir * (46 + sheen * 112), hy = -60 + 16 * Math.sin(t * 0.86 + dir);
-    const sp = ctx.createRadialGradient(hx, hy, 1, hx, hy, 62);
-    sp.addColorStop(0, 'rgba(255,253,246,' + (0.80 * bright) + ')');
-    sp.addColorStop(0.45, 'rgba(255,244,216,' + (0.26 * bright) + ')');
-    sp.addColorStop(1, 'rgba(255,238,196,0)');
-    ctx.fillStyle = sp;
-    ctx.beginPath();
-    ctx.ellipse(hx, hy, 82, 32, dir * 0.5, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-
-    path();
-    ctx.strokeStyle = 'rgba(255,250,236,' + (0.16 + 0.24 * sheen) * bright + ')';
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    satinBlob(path, {
+      mid: { x: dir * 92, y: -18 },
+      crossDir: { x: 0, y: -1 },
+      axisDir: { x: dir, y: 0.06 },
+      span: 74,
+      toneFrom: { x: dir * 4, y: -6 },
+      toneTo: { x: dir * 176, y: -20 },
+      tone: [[0, -0.50], [0.14, -0.10], [0.34, 0.05], [0.56, 0.12], [0.74, 0.03], [0.88, -0.16], [1, -0.36]],
+      root: { x: dir * 6, y: 6, r: 74 },
+      folds: [
+        { x0: dir * 12, y0: -18, cx: dir * 92, cy: -46, x1: dir * 158, y1: -30,
+          dark: 0.30, light: 0.14, w: 3.0, off: 7 },
+        { x0: dir * 150, y0: -40, cx: dir * 176, cy: -8, x1: dir * 150, y1: 34,
+          dark: 0.34, light: 0.18, w: 2.8, off: 5 }
+      ],
+      spec: { x: dir * 92, y: -58, r: 82, a: (0.40 + 0.34 * sheen) * bright, flat: 0.15 },
+      hot: { x0: dir * 40, y0: -54, cx: dir * 104, cy: -76, x1: dir * 158, y1: -40,
+             w: 15, a: (0.12 + 0.14 * sheen) * bright }
+    });
     ctx.restore();
   }
 
-  /* --- the knot --- */
+  /* the knot: a bulged wrap of the same satin over the middle, pinched
+     where it disappears behind the loops and where the tails leave it */
   function knot() {
+    const pinch = (y0, h, a) => {
+      const pg = ctx.createRadialGradient(0, y0, 2, 0, y0, 46);
+      pg.addColorStop(0, 'rgba(14,7,1,' + a + ')');
+      pg.addColorStop(1, 'rgba(14,7,1,0)');
+      ctx.save();
+      ctx.translate(0, y0);
+      ctx.scale(1.6, h);
+      ctx.translate(0, -y0);
+      ctx.fillStyle = pg;
+      ctx.fillRect(-90, y0 - 50, 180, 100);
+      ctx.restore();
+    };
+    pinch(-20, 0.9, 0.60);
+    pinch(24, 0.75, 0.52);
+
+    const pts = samplePts(u => ({ x: -36 + 72 * u, y: 1 - Math.sin(u * Math.PI) * 3 }), 18);
+    const widths = pts.map((p, i) => 13 + 9 * Math.sin((i / (pts.length - 1)) * Math.PI));
+    satinPiece(pts, widths, {
+      tone: [[0, -0.58], [0.14, -0.20], [0.40, 0.12], [0.58, 0.16], [0.82, -0.28], [1, -0.60]],
+      spec: { u: 0.36, off: 0.22, r: 42, a: (0.18 + 0.22 * sheen) * bright, flat: 0.62 },
+      edge: 0.24
+    });
+    // the shadow the wrap throws onto the tails below it
+    const sg = ctx.createRadialGradient(0, 22, 4, 0, 22, 54);
+    sg.addColorStop(0, 'rgba(12,6,1,0.50)');
+    sg.addColorStop(1, 'rgba(12,6,1,0)');
     ctx.save();
+    ctx.translate(0, 22);
+    ctx.scale(1.7, 0.7);
+    ctx.translate(0, -22);
+    ctx.fillStyle = sg;
+    ctx.fillRect(-70, -10, 140, 70);
+    ctx.restore();
+    // the little vertical fold where the wrap turns over itself
     ctx.beginPath();
-    ctx.ellipse(0, 8, 31, 25, 0.06, 0, TAU);
-    const kg = ctx.createRadialGradient(-12, -6, 3, 0, 8, 44);
-    kg.addColorStop(0, c3);
-    kg.addColorStop(0.38, c2);
-    kg.addColorStop(0.72, c1);
-    kg.addColorStop(1, c4);
-    ctx.fillStyle = kg;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(30,18,4,0.46)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    // the band wrapped round the knot
-    ctx.beginPath();
-    ctx.moveTo(-32, 14);
-    ctx.quadraticCurveTo(0, 28, 32, 14);
-    ctx.strokeStyle = 'rgba(24,14,2,0.40)';
-    ctx.lineWidth = 3.4;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-2, -20);
-    ctx.lineTo(2, 30);
-    ctx.strokeStyle = 'rgba(30,18,4,0.30)';
+    ctx.moveTo(-4, -14);
+    ctx.quadraticCurveTo(2, 2, -3, 18);
+    ctx.strokeStyle = 'rgba(22,11,2,0.34)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
-    const kn = ctx.createRadialGradient(-12 + sheen * 6, -4, 1, -12, -4, 24);
-    kn.addColorStop(0, 'rgba(255,253,244,' + (0.60 * bright) + ')');
-    kn.addColorStop(1, 'rgba(255,244,210,0)');
     ctx.beginPath();
-    ctx.ellipse(-12 + sheen * 6, -4, 21, 13, 0.2, 0, TAU);
-    ctx.fillStyle = kn;
-    ctx.fill();
-    ctx.restore();
+    ctx.moveTo(-8, -13);
+    ctx.quadraticCurveTo(-2, 2, -7, 17);
+    ctx.strokeStyle = 'rgba(255,248,232,0.15)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
 }
 
