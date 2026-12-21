@@ -1,17 +1,21 @@
 'use strict';
 /* Daisy Bloom - a never-wilting bouquet, rendered live.
-   Sine petal geometry, a cup profile and smoothstep shaping, drawn into a
-   9:16 frame above a scrolling python panel. Loops every 15 seconds. */
+   Sine petal geometry with a cup profile, a dense daisy dome, a champagne
+   silk bow tied last, a warm gold pass and a scrolling python panel.
+   Loops every 15 seconds. */
 
 const cvs = document.getElementById('c');
 const ctx = cvs.getContext('2d', { alpha: false });
 
-const DW = 1080, DH = 1920;       // design frame
-const DUR = 15;                   // loop length, seconds
-const PANEL_Y = 1286;             // top of the code panel
-const BASE = { x: 540, y: 1152 }; // where the stems gather
-const PIVOT = { x: 540, y: 820 }; // push-in origin
+const DW = 1080, DH = 1920;        // design frame
+const DUR = 15;                    // loop length, seconds
+const PANEL_Y = 1176;              // top of the code panel
+const BASE = { x: 540, y: 1146 };  // where the stems gather
+const PIVOT = { x: 540, y: 700 };  // push-in origin
+const BG = '#000000';
+const PANEL_BG = '#030303';
 const TAU = Math.PI * 2;
+const LIGHT_A = -Math.PI * 0.62;   // key light, upper left
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -44,123 +48,175 @@ function resize() {
 window.addEventListener('resize', resize, { passive: true });
 resize();
 
-/* ---------- bouquet layout ---------- */
-/* openAt: each head opens in its own turn, low and outer first, crown last */
+/* ---------- bouquet layout ----------
+   x/y are absolute in the design frame. depth 1 sits behind and is dimmed.
+   openAt staggers the heads so the dome opens from the outer, low heads in. */
 const FLOWERS = [
-  { dx: 0,    dy: -604, r: 114, n: 15, spin: 0.10, openAt: 3.60, phase: 0.0, tone: 0.00 },
-  { dx: -232, dy: -496, r: 94,  n: 13, spin: 0.42, openAt: 2.30, phase: 1.7, tone: 0.06 },
-  { dx: 226,  dy: -524, r: 97,  n: 14, spin: 0.71, openAt: 2.68, phase: 3.1, tone: 0.04 },
-  { dx: 8,    dy: -332, r: 89,  n: 13, spin: 0.24, openAt: 1.78, phase: 4.4, tone: 0.02 },
-  { dx: -364, dy: -352, r: 86,  n: 12, spin: 0.88, openAt: 1.96, phase: 5.6, tone: 0.08 },
-  { dx: 368,  dy: -344, r: 83,  n: 12, spin: 0.33, openAt: 2.14, phase: 2.4, tone: 0.05 },
-  { dx: -146, dy: -206, r: 74,  n: 11, spin: 0.60, openAt: 3.08, phase: 0.9, tone: 0.03 },
-  { dx: 164,  dy: -214, r: 78,  n: 12, spin: 0.15, openAt: 3.34, phase: 3.8, tone: 0.07 }
+  { x: 362, y: 87, r: 103, n: 32, spin: 0.30, openAt: 2.62, phase: 0.0, depth: 0.16 },
+  { x: 478, y: 72, r: 102, n: 30, spin: 0.86, openAt: 2.48, phase: 1.7, depth: 0.10 },
+  { x: 598, y: 83, r: 80, n: 31, spin: 0.12, openAt: 2.70, phase: 3.1, depth: 0.14 },
+  { x: 692, y: 106, r: 107, n: 29, spin: 0.52, openAt: 2.56, phase: 4.4, depth: 0.20 },
+  { x: 289, y: 210, r: 101, n: 31, spin: 0.94, openAt: 2.30, phase: 5.6, depth: 0.28 },
+  { x: 421, y: 193, r: 100, n: 33, spin: 0.20, openAt: 2.40, phase: 2.4, depth: 0.12 },
+  { x: 516, y: 210, r: 113, n: 31, spin: 0.68, openAt: 2.34, phase: 0.9, depth: 0.18 },
+  { x: 641, y: 201, r: 78, n: 30, spin: 0.36, openAt: 2.44, phase: 3.8, depth: 0.16 },
+  { x: 775, y: 227, r: 91, n: 27, spin: 0.78, openAt: 2.24, phase: 1.1, depth: 0.34 },
+  { x: 250, y: 330, r: 95, n: 27, spin: 0.08, openAt: 2.14, phase: 5.0, depth: 0.42 },
+  { x: 384, y: 317, r: 93, n: 32, spin: 0.62, openAt: 2.22, phase: 2.8, depth: 0.20 },
+  { x: 488, y: 332, r: 125, n: 34, spin: 0.44, openAt: 2.28, phase: 0.4, depth: 0.10 },
+  { x: 616, y: 317, r: 85, n: 30, spin: 0.90, openAt: 2.16, phase: 4.1, depth: 0.18 },
+  { x: 748, y: 313, r: 83, n: 28, spin: 0.26, openAt: 2.06, phase: 3.3, depth: 0.38 },
+  { x: 295, y: 423, r: 114, n: 30, spin: 0.72, openAt: 1.98, phase: 3.6, depth: 0.30 },
+  { x: 424, y: 412, r: 93, n: 32, spin: 0.40, openAt: 2.04, phase: 1.3, depth: 0.16 },
+  { x: 556, y: 429, r: 118, n: 33, spin: 0.56, openAt: 2.10, phase: 5.2, depth: 0.14 },
+  { x: 663, y: 422, r: 85, n: 28, spin: 0.84, openAt: 1.94, phase: 2.1, depth: 0.34 },
+  { x: 363, y: 514, r: 76, n: 28, spin: 0.18, openAt: 1.86, phase: 0.7, depth: 0.44 },
+  { x: 489, y: 506, r: 117, n: 30, spin: 0.66, openAt: 1.90, phase: 4.7, depth: 0.38 },
+  { x: 595, y: 516, r: 82, n: 27, spin: 0.34, openAt: 1.82, phase: 2.6, depth: 0.46 },
+  { x: 344, y: 274, r: 82, n: 26, spin: 0.48, openAt: 2.20, phase: 1.9, depth: 0.40 },
+  { x: 703, y: 272, r: 81, n: 26, spin: 0.22, openAt: 2.12, phase: 3.9, depth: 0.44 },
+  { x: 463, y: 144, r: 65, n: 26, spin: 0.76, openAt: 2.52, phase: 0.2, depth: 0.24 },
+  { x: 653, y: 144, r: 94, n: 26, spin: 0.14, openAt: 2.46, phase: 5.4, depth: 0.26 },
+  { x: 437, y: 364, r: 86, n: 27, spin: 0.60, openAt: 2.18, phase: 4.9, depth: 0.22 },
+  { x: 583, y: 360, r: 80, n: 26, spin: 0.28, openAt: 2.12, phase: 1.5, depth: 0.24 },
 ];
 
-/* stems: quadratic curves from the gathering point out to each flower */
+/* stems: quadratic curves from the gathering point out to each head */
 const STEMS = FLOWERS.map((f, i) => ({
   f, i,
-  cx: BASE.x + f.dx * 0.28 + (i % 2 ? 26 : -26),
-  cy: BASE.y + f.dy * 0.55,
-  w: 7 + f.r * 0.028,
-  growAt: 0.42 + i * 0.085,   // stems rise one after another out of the bow
-  lean: (i % 2 ? 1 : -1) * (18 + (i * 7) % 22)
+  cx: BASE.x + (f.x - BASE.x) * 0.16,
+  cy: BASE.y + (f.y - BASE.y) * 0.66,
+  w: 8.0 + f.r * 0.034,
+  growAt: 0.18 + i * 0.052,
+  lean: (i % 2 ? 1 : -1) * (14 + (i * 7) % 18)
 }));
 
-/* ---------- petal sprites ---------- */
-function petalSprite(warm) {
-  const W = 220, H = 460;
+/* ---------- petal sprites ----------
+   A daisy petal: narrow at the base, widening to a soft shoulder, then a
+   pointed tip split by a small notch. Two palettes: bone white and amber. */
+function petalSprite(warm, dark) {
+  const W = 200, H = 520;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const cx = W / 2, baseY = H - 6, len = H - 26, wid = W * 0.46;
+  const cx = W / 2, baseY = H - 8, len = H - 30, wid = W * 0.44;
+  const top = baseY - len;
 
   g.beginPath();
-  g.moveTo(cx, baseY);
-  g.bezierCurveTo(cx + wid * 0.98, baseY - len * 0.22, cx + wid * 0.90, baseY - len * 0.80, cx + wid * 0.30, baseY - len * 0.985);
-  g.quadraticCurveTo(cx, baseY - len * 1.03, cx - wid * 0.30, baseY - len * 0.985);
-  g.bezierCurveTo(cx - wid * 0.90, baseY - len * 0.80, cx - wid * 0.98, baseY - len * 0.22, cx, baseY);
+  g.moveTo(cx - wid * 0.20, baseY);
+  g.bezierCurveTo(cx - wid * 0.54, baseY - len * 0.26, cx - wid * 0.46, baseY - len * 0.70, cx - wid * 0.28, top + len * 0.12);
+  g.quadraticCurveTo(cx - wid * 0.19, top + len * 0.03, cx - wid * 0.09, top);
+  g.lineTo(cx, top + len * 0.10);           // the notch
+  g.lineTo(cx + wid * 0.09, top);
+  g.quadraticCurveTo(cx + wid * 0.19, top + len * 0.03, cx + wid * 0.28, top + len * 0.12);
+  g.bezierCurveTo(cx + wid * 0.46, baseY - len * 0.70, cx + wid * 0.54, baseY - len * 0.26, cx + wid * 0.20, baseY);
   g.closePath();
 
-  const grd = g.createLinearGradient(0, baseY, 0, baseY - len);
-  if (warm) {
-    grd.addColorStop(0.00, '#e6d3a3');
-    grd.addColorStop(0.16, '#f7ecc9');
-    grd.addColorStop(0.62, '#fffaf0');
-    grd.addColorStop(1.00, '#ffeecb');
+  const grd = g.createLinearGradient(0, baseY, 0, top);
+  if (warm && dark) {
+    grd.addColorStop(0.00, '#1d0c01');
+    grd.addColorStop(0.18, '#4a2405');
+    grd.addColorStop(0.58, '#77460d');
+    grd.addColorStop(1.00, '#9c6116');
+  } else if (warm) {
+    grd.addColorStop(0.00, '#3c1d04');
+    grd.addColorStop(0.18, '#7c4610');
+    grd.addColorStop(0.58, '#bb7a1e');
+    grd.addColorStop(1.00, '#d9942e');
   } else {
-    grd.addColorStop(0.00, '#d9d2c0');
-    grd.addColorStop(0.14, '#f4efe1');
-    grd.addColorStop(0.60, '#fdfbf5');
-    grd.addColorStop(1.00, '#ffffff');
+    grd.addColorStop(0.00, '#8e8574');
+    grd.addColorStop(0.16, '#b9b09d');
+    grd.addColorStop(0.58, '#ded7c8');
+    grd.addColorStop(1.00, '#eae4d6');
   }
   g.fillStyle = grd;
   g.fill();
 
-  // soft shading down the two flanks, so petals read as cupped
   g.save();
   g.clip();
-  const sh = g.createLinearGradient(cx - wid, 0, cx + wid, 0);
-  sh.addColorStop(0.00, 'rgba(120,104,78,0.20)');
-  sh.addColorStop(0.28, 'rgba(120,104,78,0.02)');
-  sh.addColorStop(0.52, 'rgba(255,255,255,0.10)');
-  sh.addColorStop(0.78, 'rgba(120,104,78,0.05)');
-  sh.addColorStop(1.00, 'rgba(120,104,78,0.22)');
+  // flanks fall away from the light, so the petal reads cupped
+  const sh = g.createLinearGradient(cx - wid * 0.6, 0, cx + wid * 0.6, 0);
+  sh.addColorStop(0.00, 'rgba(38,28,14,0.56)');
+  sh.addColorStop(0.22, 'rgba(38,28,14,0.14)');
+  sh.addColorStop(0.48, 'rgba(255,252,242,0.20)');
+  sh.addColorStop(0.74, 'rgba(38,28,14,0.16)');
+  sh.addColorStop(1.00, 'rgba(38,28,14,0.58)');
   g.fillStyle = sh;
   g.fillRect(0, 0, W, H);
 
-  // faint veins, a couple only, so the petal catches light like a real one
-  for (const k of [-0.34, -0.10, 0.16, 0.38]) {
+  // woven fabric: long fibres down the petal, a cross-weave across it
+  for (let k = 0; k < 26; k++) {
+    const u = (k + 0.5) / 26;
+    const x0 = cx + (u - 0.5) * wid * 0.86;
     g.beginPath();
-    g.moveTo(cx + k * wid * 0.5, baseY - len * 0.04);
-    g.quadraticCurveTo(cx + k * wid * 1.05, baseY - len * 0.55, cx + k * wid * 0.9, baseY - len * 0.92);
-    g.strokeStyle = 'rgba(126,112,86,0.10)';
-    g.lineWidth = 3;
+    g.moveTo(x0, baseY - len * 0.02);
+    g.quadraticCurveTo(x0 + (u - 0.5) * wid * 0.30, baseY - len * 0.55, x0 + (u - 0.5) * wid * 0.46, top + len * 0.12);
+    g.strokeStyle = k % 2 ? 'rgba(52,38,20,0.16)' : 'rgba(255,252,240,0.18)';
+    g.lineWidth = 1.5 + (k % 3) * 1.1;
+    g.stroke();
+  }
+  for (let k = 0; k < 16; k++) {
+    const v = (k + 0.5) / 16;
+    const y0 = baseY - len * (0.04 + v * 0.88);
+    g.beginPath();
+    g.moveTo(cx - wid * 0.44, y0 + 4);
+    g.quadraticCurveTo(cx, y0 - 5, cx + wid * 0.44, y0 + 2);
+    g.strokeStyle = k % 2 ? 'rgba(48,34,16,0.055)' : 'rgba(255,252,242,0.065)';
+    g.lineWidth = 1.6;
     g.stroke();
   }
 
-  // crease at the base
-  const base = g.createRadialGradient(cx, baseY, 2, cx, baseY, len * 0.28);
-  base.addColorStop(0, 'rgba(150,130,96,0.34)');
-  base.addColorStop(1, 'rgba(150,130,96,0)');
+  // crease where the petal leaves the eye
+  const base = g.createRadialGradient(cx, baseY, 2, cx, baseY, len * 0.30);
+  base.addColorStop(0, 'rgba(38,26,10,0.55)');
+  base.addColorStop(1, 'rgba(38,26,10,0)');
   g.fillStyle = base;
   g.fillRect(0, 0, W, H);
+
+  // the notch catches a shadow
+  const nt = g.createLinearGradient(cx, top, cx, top + len * 0.22);
+  nt.addColorStop(0, 'rgba(30,20,8,0.30)');
+  nt.addColorStop(1, 'rgba(30,20,8,0)');
+  g.fillStyle = nt;
+  g.fillRect(0, top, W, len * 0.22);
   g.restore();
 
-  g.strokeStyle = warm ? 'rgba(150,124,72,0.22)' : 'rgba(126,118,98,0.22)';
-  g.lineWidth = 2.4;
+  g.strokeStyle = warm ? 'rgba(96,58,16,0.30)' : 'rgba(84,70,48,0.26)';
+  g.lineWidth = 2.2;
   g.stroke();
   return c;
 }
 
+/* the eye of the daisy: deep amber, speckled, darker at the rim */
 function centreSprite() {
-  const S = 320, R = S / 2;
+  const S = 256, R = S / 2;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
-  const grd = g.createRadialGradient(R * 0.86, R * 0.80, R * 0.08, R, R, R);
-  grd.addColorStop(0.00, '#ffe9a8');
-  grd.addColorStop(0.34, '#ffc85e');
-  grd.addColorStop(0.68, '#f0a02c');
-  grd.addColorStop(1.00, '#b46a13');
+  const grd = g.createRadialGradient(R * 0.84, R * 0.76, R * 0.05, R, R, R);
+  grd.addColorStop(0.00, '#d09a44');
+  grd.addColorStop(0.30, '#b06a24');
+  grd.addColorStop(0.62, '#7a4014');
+  grd.addColorStop(0.86, '#4e260a');
+  grd.addColorStop(1.00, '#2c1404');
   g.beginPath();
   g.arc(R, R, R - 2, 0, TAU);
   g.fillStyle = grd;
   g.fill();
 
   const rnd = mulberry32(4711);
-  for (let i = 0; i < 190; i++) {
-    const a = rnd() * TAU, rr = Math.sqrt(rnd()) * (R - 10);
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * TAU, rr = Math.sqrt(rnd()) * (R - 6);
     const x = R + Math.cos(a) * rr, y = R + Math.sin(a) * rr;
-    const rad = 2.0 + rnd() * 4.4;
+    const rad = 1.4 + rnd() * 3.4;
     g.beginPath();
     g.arc(x, y, rad, 0, TAU);
-    g.fillStyle = rnd() > 0.45 ? 'rgba(255,236,170,0.5)' : 'rgba(150,84,12,0.30)';
+    g.fillStyle = rnd() > 0.5 ? 'rgba(255,214,142,0.42)' : 'rgba(58,28,6,0.40)';
     g.fill();
   }
-  const rim = g.createRadialGradient(R, R, R * 0.72, R, R, R);
-  rim.addColorStop(0, 'rgba(120,62,6,0)');
-  rim.addColorStop(1, 'rgba(96,48,4,0.42)');
+  const rim = g.createRadialGradient(R, R, R * 0.62, R, R, R);
+  rim.addColorStop(0, 'rgba(44,22,4,0)');
+  rim.addColorStop(1, 'rgba(30,14,2,0.66)');
   g.beginPath();
   g.arc(R, R, R - 1, 0, TAU);
   g.fillStyle = rim;
@@ -168,7 +224,6 @@ function centreSprite() {
   return c;
 }
 
-/* soft white halo used for petal glow and out-of-focus motes */
 function softSprite(inner, outer) {
   const S = 256, R = S / 2;
   const c = document.createElement('canvas');
@@ -185,16 +240,15 @@ function softSprite(inner, outer) {
   return c;
 }
 
-/* film grain: three tiles, cycled so it shimmers instead of sitting still */
 function grainTile(seed) {
-  const S = 220;
+  const S = 170;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
   const img = g.createImageData(S, S);
   const rnd = mulberry32(seed);
   for (let i = 0; i < S * S; i++) {
-    const v = 118 + Math.round((rnd() - 0.5) * 150);
+    const v = 118 + Math.round((rnd() - 0.5) * 160);
     img.data[i * 4] = v;
     img.data[i * 4 + 1] = v;
     img.data[i * 4 + 2] = v;
@@ -204,66 +258,107 @@ function grainTile(seed) {
   return c;
 }
 
-const PETAL_COOL = petalSprite(false);
-const PETAL_WARM = petalSprite(true);
-const CENTRE = centreSprite();
-const GLOW = softSprite('rgba(255,253,246,0.95)', 'rgba(255,240,214,0.34)');
-/* a small loose petal, softened at the edges so it reads as a petal
-   rather than a shard when it is only a few pixels wide */
-function loosePetalSprite() {
-  const W = 140, H = 210;
+/* a single loose petal, softened so it still reads as a petal when small */
+function loosePetalSprite(warm) {
+  const W = 150, H = 230;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  if ('filter' in g) g.filter = 'blur(1.1px)';
+  if ('filter' in g) g.filter = 'blur(0.9px)';
   const cx = W / 2;
   g.beginPath();
-  g.moveTo(cx, H - 6);
-  g.bezierCurveTo(cx + W * 0.50, H * 0.60, cx + W * 0.46, H * 0.12, cx + W * 0.14, H * 0.03);
-  g.quadraticCurveTo(cx, -2, cx - W * 0.14, H * 0.03);
-  g.bezierCurveTo(cx - W * 0.46, H * 0.12, cx - W * 0.50, H * 0.60, cx, H - 6);
+  g.moveTo(cx - W * 0.09, H - 4);
+  g.bezierCurveTo(cx - W * 0.30, H * 0.62, cx - W * 0.28, H * 0.20, cx - W * 0.13, H * 0.05);
+  g.lineTo(cx, H * 0.13);
+  g.lineTo(cx + W * 0.13, H * 0.05);
+  g.bezierCurveTo(cx + W * 0.28, H * 0.20, cx + W * 0.30, H * 0.62, cx + W * 0.09, H - 4);
   g.closePath();
   const grd = g.createLinearGradient(0, H, 0, 0);
-  grd.addColorStop(0, 'rgba(226,218,196,0.95)');
-  grd.addColorStop(0.35, 'rgba(250,246,236,0.98)');
-  grd.addColorStop(1, 'rgba(255,255,252,1)');
+  if (warm) {
+    grd.addColorStop(0, 'rgba(140,88,28,0.95)');
+    grd.addColorStop(0.4, 'rgba(200,142,60,0.98)');
+    grd.addColorStop(1, 'rgba(226,178,96,1)');
+  } else {
+    grd.addColorStop(0, 'rgba(150,138,116,0.95)');
+    grd.addColorStop(0.4, 'rgba(214,206,190,0.98)');
+    grd.addColorStop(1, 'rgba(236,230,218,1)');
+  }
   g.fillStyle = grd;
   g.fill();
   return c;
 }
 
-const LOOSE = loosePetalSprite();
-const MOTE = softSprite('rgba(255,236,206,0.55)', 'rgba(255,206,150,0.16)');
+const PETAL_COOL = petalSprite(false);
+const PETAL_WARM = petalSprite(true);
+const PETAL_DARK = petalSprite(true, true);
+const CENTRE = centreSprite();
+const LOOSE = loosePetalSprite(false);
+const LOOSE_WARM = loosePetalSprite(true);
+const GLOW = softSprite('rgba(255,250,240,0.55)', 'rgba(255,236,204,0.20)');
+const MOTE = softSprite('rgba(255,236,206,0.40)', 'rgba(255,206,150,0.12)');
 const GRAIN = [grainTile(11), grainTile(29), grainTile(57)];
 
-/* ---------- stems, leaves ---------- */
+/* ---------- stems, bundle, leaves ---------- */
 function qpoint(s, p) {
   const m = 1 - p;
   return {
-    x: m * m * BASE.x + 2 * m * p * s.cx + p * p * (BASE.x + s.f.dx),
-    y: m * m * BASE.y + 2 * m * p * s.cy + p * p * (BASE.y + s.f.dy)
+    x: m * m * BASE.x + 2 * m * p * s.cx + p * p * s.f.x,
+    y: m * m * BASE.y + 2 * m * p * s.cy + p * p * s.f.y
   };
 }
 
 function drawStem(s, p) {
   if (p <= 0.001) return;
-  const steps = 22;
+  const steps = 20;
   ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const q = qpoint(s, (i / steps) * p);
     i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
   }
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#1e3a22';
+  ctx.strokeStyle = '#16301a';
   ctx.lineWidth = s.w;
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(122,176,116,0.55)';
-  ctx.lineWidth = s.w * 0.34;
+  ctx.strokeStyle = 'rgba(52,94,46,0.9)';
+  ctx.lineWidth = s.w * 0.62;
   ctx.stroke();
-  // light catching one edge of the stem
-  ctx.strokeStyle = 'rgba(214,240,196,0.20)';
-  ctx.lineWidth = s.w * 0.14;
+  ctx.strokeStyle = 'rgba(186,222,150,0.20)';
+  ctx.lineWidth = s.w * 0.20;
   ctx.stroke();
+}
+
+/* the gathered handle: stems packed tight under the bow, cut square */
+function drawBundle(t, amount) {
+  if (amount <= 0.01) return;
+  const top = 688, bottom = BASE.y + 4;
+  ctx.save();
+  ctx.globalAlpha *= amount;
+  const rnd = mulberry32(31337);
+  for (let i = 0; i < 30; i++) {
+    const u = (i + 0.5) / 30;
+    const x0 = BASE.x + (u - 0.5) * 62;
+    const x1 = BASE.x + (u - 0.5) * 128 + (rnd() - 0.5) * 8;
+    const bend = (rnd() - 0.5) * 12;
+    ctx.beginPath();
+    ctx.moveTo(x0, top);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + bend, (top + bottom) / 2, x1, bottom - 2);
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(28,54,26,0.95)' : 'rgba(52,96,44,0.95)';
+    ctx.lineWidth = 6.5 + (i % 4) * 1.6;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x0 + 1.6, top);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + bend + 1.6, (top + bottom) / 2, x1 + 1.6, bottom - 4);
+    ctx.strokeStyle = 'rgba(176,214,140,0.16)';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    // the cut ends catch a little warm light
+    ctx.beginPath();
+    ctx.ellipse(x1, bottom - 1, 5.0, 3.8, 0, 0, TAU);
+    ctx.fillStyle = 'rgba(150,116,58,0.85)';
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawLeaf(x, y, ang, size, alpha) {
@@ -274,76 +369,53 @@ function drawLeaf(x, y, ang, size, alpha) {
   ctx.globalAlpha *= alpha;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(size * 0.55, -size * 0.42, size * 0.86, -size * 0.10, size, 0);
-  ctx.bezierCurveTo(size * 0.86, size * 0.30, size * 0.55, size * 0.36, 0, 0);
+  ctx.bezierCurveTo(size * 0.50, -size * 0.44, size * 0.84, -size * 0.12, size, 0);
+  ctx.bezierCurveTo(size * 0.84, size * 0.30, size * 0.50, size * 0.36, 0, 0);
   ctx.closePath();
   const g = ctx.createLinearGradient(0, -size * 0.3, size, size * 0.3);
-  g.addColorStop(0, '#2f6b39');
-  g.addColorStop(0.55, '#3f8347');
-  g.addColorStop(1, '#255a2d');
+  g.addColorStop(0, '#1f4a26');
+  g.addColorStop(0.55, '#2f6634');
+  g.addColorStop(1, '#17401f');
   ctx.fillStyle = g;
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(size * 0.06, 0);
   ctx.lineTo(size * 0.92, 0);
-  ctx.strokeStyle = 'rgba(180,225,170,0.30)';
+  ctx.strokeStyle = 'rgba(150,198,138,0.26)';
   ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.restore();
 }
 
-/* ---------- silk ribbon ----------
-   Gold satin: broad soft shading, creases that follow the fold, and a
-   specular that travels along the loops as the bow sways. */
-const GOLD = ['#8a5a1e', '#c9a057', '#e8cd90', '#fdf3d0', '#452a08'];
-
-function silkCreases(dir, span) {
-  // creases fanning out from the knot; light on one side, shadow on the other
-  for (let k = 0; k < 4; k++) {
-    const u = (k + 1) / 5;
-    const x0 = dir * 6, y0 = -6 + u * 10;
-    const x1 = dir * span * (0.42 + u * 0.62);
-    const y1 = -70 + u * 150;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(dir * span * (0.30 + u * 0.3), -30 + u * 70, x1, y1);
-    ctx.strokeStyle = 'rgba(92,60,18,' + (0.09 + 0.06 * u) + ')';
-    ctx.lineWidth = 5 + 3 * u;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x0 + dir * 7, y0 + 2);
-    ctx.quadraticCurveTo(dir * span * (0.30 + u * 0.3) + dir * 7, -28 + u * 70, x1 + dir * 9, y1);
-    ctx.strokeStyle = 'rgba(255,250,226,0.13)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-  }
-}
+/* ---------- champagne silk ribbon ----------
+   Broad satin loops, a wrap at the knot, two long straps that fold down
+   over the handle, and a specular that travels as the bow sways. */
+const SILK = ['#3a2410', '#8a6032', '#b98c58', '#e3cba4', '#201204'];
 
 function drawRibbon(t, open, gold) {
   if (open <= 0.01) return;
-  const sway = Math.sin(t * 0.78) * 0.016 + Math.sin(t * 1.63 + 0.7) * 0.006;
-  const lift = Math.sin(t * 0.61 + 0.4) * 3.2;
-  const sheen = clamp(0.5 + 0.5 * Math.sin(t * 0.86 - 0.6), 0, 1);
-  const s = lerp(0.90, 1.14, open);
-  const gold0 = GOLD[0], gold1 = GOLD[1], gold2 = GOLD[2], gold3 = GOLD[3], gold4 = GOLD[4];
-  const bright = 0.62 + 0.38 * gold;
+  const sway = Math.sin(t * 0.74) * 0.020 + Math.sin(t * 1.61 + 0.7) * 0.007;
+  const lift = Math.sin(t * 0.58 + 0.4) * 4.0;
+  const sheen = clamp(0.5 + 0.5 * Math.sin(t * 0.72 - 0.6), 0, 1);
+  const s = lerp(0.34, 1.0, open) * 1.10;
+  const c0 = SILK[0], c1 = SILK[1], c2 = SILK[2], c3 = SILK[3], c4 = SILK[4];
+  const bright = 0.70 + 0.30 * gold;
 
   ctx.save();
-  ctx.translate(BASE.x, BASE.y - 34 + lift);
+  ctx.translate(BASE.x, 776 + lift);
   ctx.rotate(sway);
   ctx.scale(s, s);
-  ctx.globalAlpha *= open;
+  ctx.globalAlpha *= Math.min(1, open * 1.4);
 
-  // shadow the bow throws onto the stems
+  // the bow sits into the stems with a soft shadow
   ctx.save();
-  ctx.globalAlpha *= 0.55;
-  const rs = ctx.createRadialGradient(0, 40, 20, 0, 40, 190);
-  rs.addColorStop(0, 'rgba(0,0,0,0.60)');
-  rs.addColorStop(0.65, 'rgba(0,0,0,0.26)');
+  ctx.globalAlpha *= 0.6;
+  const rs = ctx.createRadialGradient(0, 60, 20, 0, 60, 210);
+  rs.addColorStop(0, 'rgba(0,0,0,0.55)');
+  rs.addColorStop(0.7, 'rgba(0,0,0,0.22)');
   rs.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.beginPath();
-  ctx.ellipse(0, 40, 190, 88, 0, 0, TAU);
+  ctx.ellipse(0, 60, 200, 96, 0, 0, TAU);
   ctx.fillStyle = rs;
   ctx.fill();
   ctx.restore();
@@ -353,24 +425,25 @@ function drawRibbon(t, open, gold) {
   knot();
   ctx.restore();
 
-  /* --- a hanging tail: folded strap, brighter panel, V-notched end --- */
+  /* --- a hanging strap: folded, lit down one side, notched at the end --- */
   function tail(dir) {
-    const tip = 152, swing = 30;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(dir * 2, 8);
-    ctx.bezierCurveTo(dir * (swing - 4), 46, dir * (swing + 14), 100, dir * (swing + 10), tip);
-    ctx.lineTo(dir * (swing + 4), tip - 20);
-    ctx.lineTo(dir * (swing - 16), tip - 2);
-    ctx.bezierCurveTo(dir * (swing - 26), 96, dir * (swing - 20), 44, dir * -6, 8);
-    ctx.closePath();
-
-    const g = ctx.createLinearGradient(dir * -14, 0, dir * (swing + 20), tip);
-    g.addColorStop(0.00, gold4);
-    g.addColorStop(0.22, gold1);
-    g.addColorStop(0.46, gold2);
-    g.addColorStop(0.70, gold1);
-    g.addColorStop(1.00, gold0);
+    const tip = 298, swing = 66;
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(dir * 4, 10);
+      ctx.bezierCurveTo(dir * (swing * 0.55), 92, dir * (swing + 4), 210, dir * (swing - 6), tip);
+      ctx.lineTo(dir * (swing - 26), tip - 36);
+      ctx.lineTo(dir * (swing - 84), tip - 4);
+      ctx.bezierCurveTo(dir * (swing - 100), 200, dir * (swing - 54), 88, dir * -10, 10);
+      ctx.closePath();
+    };
+    path();
+    const g = ctx.createLinearGradient(dir * -20, 0, dir * (swing + 18), tip);
+    g.addColorStop(0.00, c4);
+    g.addColorStop(0.20, c1);
+    g.addColorStop(0.44, c2);
+    g.addColorStop(0.68, c1);
+    g.addColorStop(1.00, c0);
     ctx.fillStyle = g;
     ctx.fill();
 
@@ -378,116 +451,106 @@ function drawRibbon(t, open, gold) {
     ctx.clip();
     // the fold down the middle of the strap
     ctx.beginPath();
-    ctx.moveTo(dir * 2, 6);
-    ctx.bezierCurveTo(dir * (swing - 6), 44, dir * (swing + 2), 100, dir * (swing - 2), tip);
-    ctx.strokeStyle = 'rgba(58,36,6,0.42)';
-    ctx.lineWidth = 3.4;
+    ctx.moveTo(dir * 6, 8);
+    ctx.bezierCurveTo(dir * (swing * 0.5), 88, dir * (swing - 26), 200, dir * (swing - 44), tip);
+    ctx.strokeStyle = 'rgba(34,20,4,0.50)';
+    ctx.lineWidth = 3.6;
     ctx.stroke();
-    // lit panel on the outside of the fold
+    // lit panel outside the fold
     ctx.beginPath();
-    ctx.moveTo(dir * 8, 8);
-    ctx.bezierCurveTo(dir * (swing + 2), 46, dir * (swing + 10), 100, dir * (swing + 6), tip - 4);
-    ctx.strokeStyle = 'rgba(255,250,226,' + (0.16 + 0.30 * sheen) * bright + ')';
-    ctx.lineWidth = 9;
+    ctx.moveTo(dir * 14, 10);
+    ctx.bezierCurveTo(dir * (swing * 0.60), 88, dir * (swing + 2), 200, dir * (swing - 2), tip - 6);
+    ctx.strokeStyle = 'rgba(255,246,224,' + (0.10 + 0.26 * sheen) * bright + ')';
+    ctx.lineWidth = 13;
     ctx.stroke();
     // shadow side
     ctx.beginPath();
-    ctx.moveTo(dir * -8, 10);
-    ctx.bezierCurveTo(dir * (swing - 16), 46, dir * (swing - 14), 100, dir * (swing - 18), tip - 2);
-    ctx.strokeStyle = 'rgba(48,28,4,0.34)';
-    ctx.lineWidth = 7;
+    ctx.moveTo(dir * -14, 12);
+    ctx.bezierCurveTo(dir * (swing - 56), 88, dir * (swing - 72), 196, dir * (swing - 86), tip - 4);
+    ctx.strokeStyle = 'rgba(24,12,2,0.42)';
+    ctx.lineWidth = 9;
     ctx.stroke();
     ctx.restore();
 
-    ctx.beginPath();
-    ctx.moveTo(dir * 2, 8);
-    ctx.bezierCurveTo(dir * (swing - 4), 46, dir * (swing + 14), 100, dir * (swing + 10), tip);
-    ctx.lineTo(dir * (swing + 4), tip - 20);
-    ctx.lineTo(dir * (swing - 16), tip - 2);
-    ctx.bezierCurveTo(dir * (swing - 26), 96, dir * (swing - 20), 44, dir * -6, 8);
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(58,36,6,0.28)';
+    path();
+    ctx.strokeStyle = 'rgba(30,18,4,0.32)';
     ctx.lineWidth = 1.8;
     ctx.stroke();
-    ctx.restore();
   }
 
-  /* --- one loop of the bow: silk bellied out, creased toward the knot --- */
+  /* --- one loop of the bow: bellied silk, creased toward the knot --- */
   function loop(dir) {
-    const tip = Math.sin(t * 1.05 + dir * 1.3) * 0.028;
+    const tip = Math.sin(t * 1.02 + dir * 1.3) * 0.030;
     ctx.save();
-    ctx.translate(0, -12);
+    ctx.translate(0, -16);
     ctx.rotate(tip);
-    ctx.beginPath();
-    ctx.moveTo(dir * 2, -12);
-    ctx.bezierCurveTo(dir * 58, -80, dir * 148, -98, dir * 184, -50);
-    ctx.bezierCurveTo(dir * 206, -18, dir * 194, 26, dir * 166, 42);
-    ctx.bezierCurveTo(dir * 116, 66, dir * 46, 54, dir * 2, 24);
-    ctx.closePath();
-
-    const g = ctx.createLinearGradient(0, -6, dir * 190, 6);
-    g.addColorStop(0.00, gold4);
-    g.addColorStop(0.18, gold1);
-    g.addColorStop(0.46, gold2);
-    g.addColorStop(0.74, gold3);
-    g.addColorStop(1.00, gold1);
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(dir * 2, -14);
+      ctx.bezierCurveTo(dir * 58, -80, dir * 138, -96, dir * 174, -48);
+      ctx.bezierCurveTo(dir * 196, -16, dir * 184, 28, dir * 156, 44);
+      ctx.bezierCurveTo(dir * 108, 66, dir * 44, 54, dir * 2, 26);
+      ctx.closePath();
+    };
+    path();
+    const g = ctx.createLinearGradient(0, -10, dir * 180, 8);
+    g.addColorStop(0.00, c4);
+    g.addColorStop(0.16, c1);
+    g.addColorStop(0.44, c2);
+    g.addColorStop(0.72, c3);
+    g.addColorStop(1.00, c1);
     ctx.fillStyle = g;
     ctx.fill();
 
     ctx.save();
     ctx.clip();
-    // belly of the silk: light pools out toward the tip
-    const belly = ctx.createRadialGradient(dir * 120, -34, 10, dir * 108, -14, 150);
-    belly.addColorStop(0, 'rgba(255,252,232,' + (0.16 + 0.26 * sheen) * bright + ')');
-    belly.addColorStop(0.55, 'rgba(255,240,206,0.05)');
-    belly.addColorStop(1, 'rgba(52,32,6,0.34)');
+    const belly = ctx.createRadialGradient(dir * 114, -36, 10, dir * 102, -16, 146);
+    belly.addColorStop(0, 'rgba(255,250,232,' + (0.12 + 0.26 * sheen) * bright + ')');
+    belly.addColorStop(0.55, 'rgba(255,238,204,0.04)');
+    belly.addColorStop(1, 'rgba(30,18,4,0.40)');
     ctx.fillStyle = belly;
-    ctx.fillRect(-210, -140, 420, 240);
+    ctx.fillRect(-220, -150, 440, 250);
 
-    // creases running out of the knot, dark line with a lit neighbour
+    // creases running out of the knot
     for (let k = 0; k < 3; k++) {
       const u = (k + 1) / 4;
-      const x1 = dir * (120 + u * 70), y1 = -70 + u * 116;
+      const x1 = dir * (114 + u * 66), y1 = -70 + u * 116;
       ctx.beginPath();
-      ctx.moveTo(dir * 6, -6 + u * 16);
-      ctx.quadraticCurveTo(dir * (70 + u * 20), -46 + u * 74, x1, y1);
-      ctx.strokeStyle = 'rgba(58,36,6,' + (0.20 - 0.05 * u) + ')';
-      ctx.lineWidth = 4.6 - u * 1.6;
+      ctx.moveTo(dir * 6, -8 + u * 16);
+      ctx.quadraticCurveTo(dir * (74 + u * 20), -48 + u * 76, x1, y1);
+      ctx.strokeStyle = 'rgba(28,16,2,' + (0.26 - 0.06 * u) + ')';
+      ctx.lineWidth = 5.0 - u * 1.8;
       ctx.lineCap = 'round';
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(dir * 6 + dir * 7, -4 + u * 16);
-      ctx.quadraticCurveTo(dir * (70 + u * 20) + dir * 7, -44 + u * 74, x1 + dir * 8, y1);
-      ctx.strokeStyle = 'rgba(255,250,228,0.14)';
-      ctx.lineWidth = 3.2;
+      ctx.moveTo(dir * 6 + dir * 8, -6 + u * 16);
+      ctx.quadraticCurveTo(dir * (74 + u * 20) + dir * 8, -46 + u * 76, x1 + dir * 9, y1);
+      ctx.strokeStyle = 'rgba(255,248,226,0.13)';
+      ctx.lineWidth = 3.4;
       ctx.stroke();
     }
 
-    // shadow where the loop tucks behind the knot
-    const inner = ctx.createRadialGradient(dir * 8, 6, 4, dir * 8, 6, 96);
-    inner.addColorStop(0, 'rgba(40,24,2,0.55)');
-    inner.addColorStop(1, 'rgba(40,24,2,0)');
+    const inner = ctx.createRadialGradient(dir * 10, 8, 4, dir * 10, 8, 104);
+    inner.addColorStop(0, 'rgba(20,10,0,0.62)');
+    inner.addColorStop(1, 'rgba(20,10,0,0)');
     ctx.fillStyle = inner;
-    ctx.fillRect(-210, -140, 420, 240);
+    ctx.fillRect(-220, -150, 440, 250);
 
     // travelling specular along the top of the loop
-    const hx = dir * (46 + sheen * 118), hy = -58 + 16 * Math.sin(t * 0.9 + dir);
-    const sp = ctx.createRadialGradient(hx, hy, 1, hx, hy, 58);
-    sp.addColorStop(0, 'rgba(255,255,250,' + (0.95 * bright) + ')');
-    sp.addColorStop(0.45, 'rgba(255,248,222,' + (0.34 * bright) + ')');
-    sp.addColorStop(1, 'rgba(255,240,200,0)');
+    const hx = dir * (46 + sheen * 112), hy = -60 + 16 * Math.sin(t * 0.86 + dir);
+    const sp = ctx.createRadialGradient(hx, hy, 1, hx, hy, 62);
+    sp.addColorStop(0, 'rgba(255,253,246,' + (0.80 * bright) + ')');
+    sp.addColorStop(0.45, 'rgba(255,244,216,' + (0.26 * bright) + ')');
+    sp.addColorStop(1, 'rgba(255,238,196,0)');
     ctx.fillStyle = sp;
     ctx.beginPath();
-    ctx.ellipse(hx, hy, 76, 30, dir * 0.5, 0, TAU);
+    ctx.ellipse(hx, hy, 82, 32, dir * 0.5, 0, TAU);
     ctx.fill();
     ctx.restore();
 
-    // lit rim along the upper edge of the loop
-    ctx.beginPath();
-    ctx.moveTo(dir * 4, -12);
-    ctx.bezierCurveTo(dir * 58, -80, dir * 148, -98, dir * 184, -50);
-    ctx.strokeStyle = 'rgba(255,252,236,' + (0.22 + 0.26 * sheen) * bright + ')';
-    ctx.lineWidth = 4;
+    path();
+    ctx.strokeStyle = 'rgba(255,250,236,' + (0.16 + 0.24 * sheen) * bright + ')';
+    ctx.lineWidth = 3.4;
     ctx.lineCap = 'round';
     ctx.stroke();
     ctx.restore();
@@ -497,35 +560,35 @@ function drawRibbon(t, open, gold) {
   function knot() {
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, 6, 34, 27, 0.06, 0, TAU);
-    const kg = ctx.createRadialGradient(-12, -6, 3, 0, 6, 42);
-    kg.addColorStop(0, gold3);
-    kg.addColorStop(0.38, gold2);
-    kg.addColorStop(0.72, gold1);
-    kg.addColorStop(1, gold4);
+    ctx.ellipse(0, 8, 31, 25, 0.06, 0, TAU);
+    const kg = ctx.createRadialGradient(-12, -6, 3, 0, 8, 44);
+    kg.addColorStop(0, c3);
+    kg.addColorStop(0.38, c2);
+    kg.addColorStop(0.72, c1);
+    kg.addColorStop(1, c4);
     ctx.fillStyle = kg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(58,36,6,0.40)';
+    ctx.strokeStyle = 'rgba(30,18,4,0.46)';
     ctx.lineWidth = 1.8;
     ctx.stroke();
-    // wrap band across the knot
+    // the band wrapped round the knot
     ctx.beginPath();
-    ctx.moveTo(-30, 12);
-    ctx.quadraticCurveTo(0, 24, 30, 12);
-    ctx.strokeStyle = 'rgba(48,28,4,0.34)';
-    ctx.lineWidth = 3;
+    ctx.moveTo(-32, 14);
+    ctx.quadraticCurveTo(0, 28, 32, 14);
+    ctx.strokeStyle = 'rgba(24,14,2,0.40)';
+    ctx.lineWidth = 3.4;
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-2, -20);
-    ctx.lineTo(2, 28);
-    ctx.strokeStyle = 'rgba(58,36,6,0.28)';
+    ctx.lineTo(2, 30);
+    ctx.strokeStyle = 'rgba(30,18,4,0.30)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
-    const kn = ctx.createRadialGradient(-12 + sheen * 6, -4, 1, -12, -4, 22);
-    kn.addColorStop(0, 'rgba(255,255,248,' + (0.70 * bright) + ')');
-    kn.addColorStop(1, 'rgba(255,246,214,0)');
+    const kn = ctx.createRadialGradient(-12 + sheen * 6, -4, 1, -12, -4, 24);
+    kn.addColorStop(0, 'rgba(255,253,244,' + (0.60 * bright) + ')');
+    kn.addColorStop(1, 'rgba(255,244,210,0)');
     ctx.beginPath();
-    ctx.ellipse(-12 + sheen * 6, -4, 19, 12, 0.2, 0, TAU);
+    ctx.ellipse(-12 + sheen * 6, -4, 21, 13, 0.2, 0, TAU);
     ctx.fillStyle = kn;
     ctx.fill();
     ctx.restore();
@@ -533,198 +596,250 @@ function drawRibbon(t, open, gold) {
 }
 
 /* ---------- flowers ---------- */
-function drawFlower(f, t, open, warmMix) {
-  if (open <= 0.004) return;
-  const sway = Math.sin(t * 1.12 + f.phase) * 7 + Math.sin(t * 2.37 + f.phase * 1.7) * 2.5;
-  const bob = Math.cos(t * 1.44 + f.phase) * 5;
-  const cx = BASE.x + f.dx + sway * (0.5 + f.r / 210);
-  const cy = BASE.y + f.dy + bob;
+function drawFlower(f, t, open, warmMix, bud) {
+  if (open <= 0.004 && bud <= 0.01) return;
+  const sway = Math.sin(t * 1.05 + f.phase) * 5 + Math.sin(t * 2.31 + f.phase * 1.7) * 2;
+  const bob = Math.cos(t * 1.38 + f.phase) * 4;
+  const cx = f.x + sway * (0.5 + f.r / 240);
+  const cy = f.y + bob;
+  const dim = 1 - f.depth * 0.52;
 
-  // unfurl: the head starts as a tight bud and opens outward
+  // unfurl: a tight bud that spirals open, then a slow droop in the gold pass
   const o = open * open * (3 - 2 * open);
-  const scale = lerp(0.72, 1, o);
-  const petalLen = f.r * 2 * lerp(0.34, 1.0, o);
-  const petalWid = petalLen * lerp(0.90, 0.40, o);
-  const tuck = (1 - o) * 0.46;      // petals spiral in while still a bud
-
-  // soft glow around the head: lifts the petals off the black
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const glowR = f.r * lerp(1.5, 2.15, o);
-  ctx.globalAlpha = (0.035 + 0.075 * warmMix) * o + (1 - o) * 0.02;
-  ctx.drawImage(GLOW, cx - glowR, cy - glowR, glowR * 2, glowR * 2);
-  ctx.restore();
-
-  // soft shadow under the head
-  ctx.save();
-  ctx.globalAlpha *= 0.72 * o;
-  const sg = ctx.createRadialGradient(cx + 10, cy + 16, f.r * 0.2, cx + 10, cy + 16, f.r * 1.34);
-  sg.addColorStop(0, 'rgba(0,0,0,0.72)');
-  sg.addColorStop(0.55, 'rgba(0,0,0,0.42)');
-  sg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.beginPath();
-  ctx.arc(cx + 8, cy + 14, f.r * 1.3, 0, TAU);
-  ctx.fillStyle = sg;
-  ctx.fill();
-  ctx.restore();
+  const droop = warmMix * 0.55;
+  const scale = lerp(0.66, 1, o);
+  const petalLen = f.r * 1.02 * lerp(0.46, 1.0, o) * (1 - 0.10 * droop);
+  const petalWid = petalLen * lerp(1.30, 0.46, o);
+  const tuck = (1 - o) * 0.52;
+  const vis = Math.max(o, bud * 0.98);
 
   ctx.save();
+  ctx.globalAlpha *= dim * vis * (1 - 0.10 * warmMix);
   ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
+  ctx.rotate(f.spin * 0.22 + Math.sin(f.phase) * 0.10);
+  ctx.scale(scale * (1 + 0.04 * Math.cos(f.phase)), scale * (0.90 + 0.06 * Math.sin(f.phase)));
 
-  // green calyx, only while the head is still a bud
-  if (o < 0.82) {
-    ctx.save();
-    ctx.globalAlpha *= (1 - o) * 0.95;
-    const rr = f.r * 0.46;
-    const cg = ctx.createRadialGradient(0, rr * 0.35, 2, 0, rr * 0.35, rr * 1.35);
-    cg.addColorStop(0, 'rgba(66,116,70,0.95)');
-    cg.addColorStop(0.55, 'rgba(44,88,50,0.75)');
-    cg.addColorStop(1, 'rgba(24,54,30,0)');
+  // shadow the head throws on what sits behind it
+  if (f.depth < 0.5) {
+    const sg = ctx.createRadialGradient(6, f.r * 0.55, f.r * 0.12, 6, f.r * 0.55, f.r * 1.05);
+    sg.addColorStop(0, 'rgba(0,0,0,0.42)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.beginPath();
-    ctx.ellipse(0, rr * 0.3, rr, rr * 0.85, 0, 0, TAU);
-    ctx.fillStyle = cg;
+    ctx.arc(6, f.r * 0.5, f.r * 1.02, 0, TAU);
+    ctx.fillStyle = sg;
     ctx.fill();
-    ctx.restore();
+  }
+
+  // the mass behind the petals, so no black shows between them
+  if (o > 0.16) {
+    const rr = petalLen * 0.78;
+    const mg = ctx.createRadialGradient(0, 0, rr * 0.26, 0, 0, rr);
+    const m1 = warmMix > 0.5 ? 'rgba(94,50,10,0.74)' : 'rgba(150,142,124,0.62)';
+    const m2 = warmMix > 0.5 ? 'rgba(58,28,4,0.44)' : 'rgba(112,104,88,0.34)';
+    mg.addColorStop(0, m1);
+    mg.addColorStop(0.70, m2);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    ctx.arc(0, 0, rr, 0, TAU);
+    ctx.fillStyle = mg;
+    ctx.fill();
   }
 
   const N = f.n;
+  // buds read warm, the open daisy reads bone white
+  const warm = Math.max(warmMix, (1 - o) * 0.62);
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < N; i++) {
       const swirl = tuck * ((i % 2 ? 1 : -1) * (0.55 + 0.45 * Math.sin(i * 2.3 + f.phase)));
-      const a = f.spin + (i / N) * TAU + Math.sin(t * 1.9 + i * 0.7 + f.phase) * 0.012 + swirl;
+      const a = f.spin + (i / N) * TAU + Math.sin(t * 1.85 + i * 0.7 + f.phase) * 0.010 + swirl;
       const back = Math.sin(a) < 0;
       if ((pass === 0) !== back) continue;
-      const jitter = 0.94 + 0.12 * Math.sin(i * 12.9898 + f.phase);
-      const h = petalLen * jitter;
+      const jitter = 0.84 + 0.26 * (0.5 + 0.5 * Math.sin(i * 12.9898 + f.phase * 3.1)) + 0.06 * Math.sin(i * 4.7);
+      const sag = droop * Math.max(0, Math.sin(a)) * 0.10;
+      const h = petalLen * jitter * (1 + sag);
+      // per-petal light: petals turned away from the key light sink into shadow,
+      // which is what keeps each head's form through the amber pass
+      const lit = 0.5 + 0.5 * Math.cos(a - LIGHT_A + (back ? 0.35 : 0));
       ctx.save();
       ctx.rotate(a + Math.PI / 2);
-      ctx.globalAlpha *= back ? 0.92 : 1;
+      const baseA = ctx.globalAlpha * (back ? 0.86 : 1);
+      ctx.globalAlpha = baseA;
       ctx.drawImage(PETAL_COOL, -petalWid / 2, -h, petalWid, h);
-      if (warmMix > 0.02) {
-        ctx.globalAlpha *= warmMix;
+      if (warm > 0.02) {
+        ctx.globalAlpha = baseA * warm * (0.48 + 0.86 * lit);
         ctx.drawImage(PETAL_WARM, -petalWid / 2, -h, petalWid, h);
+        if (warmMix > 0.02) {
+          ctx.globalAlpha = baseA * warmMix * 0.62 * Math.pow(1 - lit, 1.3) * (back ? 1.15 : 0.9);
+          ctx.drawImage(PETAL_DARK, -petalWid / 2, -h, petalWid, h);
+        }
       }
       ctx.restore();
     }
   }
 
-  const cr = f.r * 0.62 * lerp(0.34, 1, o);
+  // green calyx: the bud still holds its head shut
+  if (o < 0.6) {
+    ctx.save();
+    ctx.globalAlpha *= (1 - o / 0.6) * 0.9;
+    const rr = f.r * lerp(0.30, 0.44, o);
+    const cg = ctx.createRadialGradient(0, rr * 0.1, 2, 0, rr * 0.1, rr * 1.5);
+    cg.addColorStop(0, 'rgba(74,120,66,0.55)');
+    cg.addColorStop(0.5, 'rgba(44,84,44,0.45)');
+    cg.addColorStop(1, 'rgba(18,42,22,0)');
+    ctx.beginPath();
+    ctx.ellipse(0, rr * 0.25, rr * 1.1, rr * 0.9, 0, 0, TAU);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const cr = f.r * 0.34 * lerp(0.30, 1, o);
+  ctx.globalAlpha = dim * vis;
   ctx.drawImage(CENTRE, -cr, -cr, cr * 2, cr * 2);
   ctx.beginPath();
-  ctx.arc(-cr * 0.28, -cr * 0.30, cr * 0.42, 0, TAU);
-  ctx.fillStyle = 'rgba(255,246,206,' + (0.22 + 0.16 * warmMix) + ')';
+  ctx.arc(-cr * 0.26, -cr * 0.28, cr * 0.46, 0, TAU);
+  ctx.fillStyle = 'rgba(255,214,150,' + (0.10 + 0.16 * warmMix) + ')';
   ctx.fill();
   ctx.restore();
 }
 
-/* ---------- drifting petals + sparkles ---------- */
+/* ---------- loose petals, dust and sparkle ---------- */
 const prnd = mulberry32(90210);
+
+/* a petal spray at the moment each head opens */
+const BURST = [];
+FLOWERS.forEach((f, i) => {
+  const n = 9;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU + f.phase * 0.7;
+    BURST.push({
+      f: i, a,
+      at: f.openAt + 0.02 + k * 0.045,
+      life: 1.05 + prnd() * 0.55,
+      dist: 52 + prnd() * 118,
+      fall: 34 + prnd() * 96,
+      spin: (prnd() - 0.5) * 3.4,
+      size: 12 + prnd() * 12
+    });
+  }
+});
+
+/* small petals drifting up past the bouquet */
 const DRIFT = [];
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 7; i++) {
   DRIFT.push({
-    a: prnd() * TAU, rad: 170 + prnd() * 430, sp: 7.5 + prnd() * 5.5,
-    size: 11 + prnd() * 15, ph: prnd() * TAU, rot: prnd() * TAU,
-    vr: (prnd() - 0.5) * 0.8, off: prnd() * 9
+    x: 170 + prnd() * 740, y0: 640 + prnd() * 480,
+    rise: 620 + prnd() * 320, size: 10 + prnd() * 10,
+    ph: prnd() * TAU, rot: prnd() * TAU, vr: (prnd() - 0.5) * 0.9,
+    off: prnd() * 9, sway: 18 + prnd() * 26
   });
 }
+
+/* fine dust: the small bright specks that hang in the black */
+const DUST = [];
+for (let i = 0; i < 46; i++) {
+  DUST.push({
+    x: 90 + prnd() * 900, y0: 120 + prnd() * 1000,
+    rise: 260 + prnd() * 520, size: 1.6 + prnd() * 2.6,
+    ph: prnd() * TAU, sp: 0.10 + prnd() * 0.22, a: 0.20 + prnd() * 0.45
+  });
+}
+
+/* four-point sparkles */
 const SPARK = [];
-for (let i = 0; i < 38; i++) {
+for (let i = 0; i < 22; i++) {
   SPARK.push({
-    x: 150 + prnd() * 780, y: 470 + prnd() * 700,
-    ph: prnd() * TAU, sz: 5 + prnd() * 13, sp: 1.1 + prnd() * 1.6
+    x: 120 + prnd() * 840, y: 180 + prnd() * 900,
+    ph: prnd() * TAU, sz: 2.4 + prnd() * 3.6, sp: 0.9 + prnd() * 1.4
   });
 }
 
-/* out-of-focus motes drifting in front of the bouquet */
-const MOTES = [];
-for (let i = 0; i < 18; i++) {
-  MOTES.push({
-    x: 90 + prnd() * 900, y0: 240 + prnd() * 900,
-    rise: 240 + prnd() * 420, size: 34 + prnd() * 96,
-    ph: prnd() * TAU, amp: 12 + prnd() * 34, sp: 0.22 + prnd() * 0.30,
-    a: 0.016 + prnd() * 0.030
-  });
-}
-
-/* a few petals that come loose after the gold pass */
+/* petals that come loose once the gold light has passed */
 const FALL = [
-  { f: 1, at: 11.10, dx: -58, spin: 0.9, sway: 62, size: 70 },
-  { f: 2, at: 11.62, dx: 56, spin: -1.2, sway: 54, size: 62 },
-  { f: 0, at: 12.10, dx: -26, spin: 1.5, sway: 70, size: 78 },
-  { f: 5, at: 12.62, dx: 42, spin: -0.8, sway: 46, size: 56 },
-  { f: 4, at: 13.10, dx: -34, spin: 1.1, sway: 58, size: 66 }
+  { f: 1, at: 9.10, dx: -40, spin: 0.9, sway: 56, size: 34 },
+  { f: 4, at: 9.55, dx: 44, spin: -1.2, sway: 48, size: 30 },
+  { f: 8, at: 10.05, dx: -20, spin: 1.5, sway: 62, size: 36 },
+  { f: 12, at: 10.50, dx: 34, spin: -0.8, sway: 42, size: 28 },
+  { f: 7, at: 10.95, dx: -28, spin: 1.1, sway: 52, size: 32 },
+  { f: 3, at: 11.40, dx: 26, spin: -1.4, sway: 46, size: 30 }
 ];
 
+function drawBurst(t, amount, warmMix) {
+  if (amount <= 0.01) return;
+  for (const p of BURST) {
+    const u = (t - p.at) / p.life;
+    if (u <= 0 || u >= 1) continue;
+    const f = FLOWERS[p.f];
+    const e = 1 - Math.pow(1 - u, 2.2);
+    const x = f.x + Math.cos(p.a) * (f.r * 0.7 + p.dist * e);
+    const y = f.y + Math.sin(p.a) * (f.r * 0.7 + p.dist * e) + p.fall * e * e;
+    const a = Math.sin(u * Math.PI) * 0.9 * amount;
+    if (a <= 0.01) continue;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(p.a + p.spin * u * 2.2);
+    ctx.globalAlpha = a;
+    ctx.drawImage(LOOSE, -p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
+    if (warmMix > 0.02) {
+      ctx.globalAlpha = a * warmMix;
+      ctx.drawImage(LOOSE_WARM, -p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
+    }
+    ctx.restore();
+  }
+}
+
 function drawDrift(t, amount) {
+  if (amount <= 0.01) return;
   for (const p of DRIFT) {
-    const life = 9;
-    const u = (((t + p.off) % life) + life) % life / life;
-    const y = lerp(BASE.y - 120, -80, u);
-    const x = BASE.x + Math.cos(p.a) * p.rad * (0.75 + 0.45 * u) + Math.sin(t * 0.9 + p.ph) * 38;
-    const a = Math.sin(u * Math.PI) * 0.8 * amount;
+    const life = 10;
+    const u = ((((t + p.off) % life) + life) % life) / life;
+    const y = p.y0 - p.rise * u;
+    const x = p.x + Math.sin(t * 0.5 + p.ph) * p.sway;
+    const a = Math.sin(u * Math.PI) * 0.55 * amount;
     if (a <= 0.01) continue;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(p.rot + t * p.vr);
     ctx.globalAlpha = a;
-    ctx.drawImage(LOOSE, -p.size * 0.5, -p.size * 0.75, p.size, p.size * 1.5);
+    ctx.drawImage(LOOSE, -p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
     ctx.restore();
   }
 }
 
-function drawFalling(t, amount, warmMix) {
-  for (const p of FALL) {
-    const u = (t - p.at) / 2.0;
-    if (u <= 0 || u >= 1) continue;
-    const f = FLOWERS[p.f];
-    const x0 = BASE.x + f.dx + p.dx;
-    const y0 = BASE.y + f.dy + f.r * 0.5;
-    const fall = 660 * u * u + 40 * u;
-    const x = x0 + p.sway * Math.sin(u * 5.2) * u;
-    const y = y0 + fall;
-    const a = Math.sin(clamp(u, 0, 1) * Math.PI) * 0.95 * amount;
+function drawDust(t, amount) {
+  if (amount <= 0.01) return;
+  ctx.save();
+  for (const d of DUST) {
+    const u = ((t * d.sp + d.ph) % TAU) / TAU;
+    const y = d.y0 - d.rise * u;
+    const x = d.x + Math.sin(t * 0.4 + d.ph) * 14;
+    const a = Math.sin(u * Math.PI) * d.a * amount;
     if (a <= 0.01) continue;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(p.spin * u * 3.4 + 0.4);
-    // its own shadow, so a white petal still reads over the white flowers
-    ctx.globalAlpha = a * 0.30;
-    const sh = ctx.createRadialGradient(7, 10, 1, 7, 10, p.size * 0.72);
-    sh.addColorStop(0, 'rgba(0,0,0,0.55)');
-    sh.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = sh;
-    ctx.beginPath();
-    ctx.ellipse(7, 10, p.size * 0.72, p.size * 0.9, 0, 0, TAU);
-    ctx.fill();
-    ctx.globalAlpha = a;
-    ctx.drawImage(LOOSE, -p.size * 0.5, -p.size * 0.75, p.size, p.size * 1.5);
-    if (warmMix > 0.02) {
-      ctx.globalAlpha = a * warmMix;
-      ctx.drawImage(PETAL_WARM, -p.size * 0.35, -p.size * 0.75, p.size * 0.7, p.size * 1.5);
-    }
-    ctx.restore();
+    ctx.globalAlpha = a * 0.55;
+    const sz = d.size * 3.4;
+    ctx.drawImage(MOTE, x - sz, y - sz, sz * 2, sz * 2);
   }
+  ctx.restore();
 }
 
 function drawSparkles(t, amount) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const s of SPARK) {
-    const tw = Math.pow(Math.max(0, Math.sin(t * s.sp + s.ph)), 5) * amount;
-    if (tw < 0.02) continue;
-    const x = s.x + Math.sin(t * 0.6 + s.ph) * 12;
-    const y = s.y + Math.cos(t * 0.5 + s.ph * 1.3) * 10;
-    const r = s.sz * (0.5 + 0.7 * tw);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
-    g.addColorStop(0, 'rgba(255,246,214,' + (0.85 * tw) + ')');
-    g.addColorStop(1, 'rgba(255,214,140,0)');
+    const tw = Math.pow(Math.max(0, Math.sin(t * s.sp + s.ph)), 6) * amount;
+    if (tw < 0.03) continue;
+    const x = s.x + Math.sin(t * 0.5 + s.ph) * 10;
+    const y = s.y + Math.cos(t * 0.44 + s.ph * 1.3) * 8;
+    const r = s.sz * (0.55 + 0.7 * tw);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
+    g.addColorStop(0, 'rgba(255,250,232,' + (0.52 * tw) + ')');
+    g.addColorStop(1, 'rgba(255,214,150,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, r * 3, 0, TAU);
+    ctx.arc(x, y, r * 2.6, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,252,236,' + (0.9 * tw) + ')';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255,252,240,' + (0.60 * tw) + ')';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
     ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
@@ -733,21 +848,29 @@ function drawSparkles(t, amount) {
   ctx.restore();
 }
 
-function drawMotes(t, amount) {
-  if (amount <= 0.01) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (const m of MOTES) {
-    const u = ((t * m.sp + m.ph) % TAU) / TAU;
-    const y = m.y0 - m.rise * u;
-    const x = m.x + Math.sin(t * 0.42 + m.ph) * m.amp;
-    const a = Math.sin(u * Math.PI) * m.a * amount;
-    if (a <= 0.004) continue;
+function drawFalling(t, amount, warmMix) {
+  for (const p of FALL) {
+    const u = (t - p.at) / 2.4;
+    if (u <= 0 || u >= 1) continue;
+    const f = FLOWERS[p.f];
+    const x0 = f.x + p.dx;
+    const y0 = f.y + f.r * 0.5;
+    const fall = 640 * u * u + 40 * u;
+    const x = x0 + p.sway * Math.sin(u * 5.0) * u;
+    const y = y0 + fall;
+    const a = Math.sin(clamp(u, 0, 1) * Math.PI) * 0.9 * amount;
+    if (a <= 0.01) continue;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(p.spin * u * 3.2 + 0.4);
     ctx.globalAlpha = a;
-    const s = m.size;
-    ctx.drawImage(MOTE, x - s, y - s, s * 2, s * 2);
+    ctx.drawImage(LOOSE_WARM, -p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
+    if (warmMix < 0.5) {
+      ctx.globalAlpha = a * (1 - warmMix * 1.4);
+      ctx.drawImage(LOOSE, -p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /* ---------- code panel ---------- */
@@ -756,20 +879,21 @@ from petal_cup import smoothstep, grain
 
 # PETAL_CUP: how far a petal curls toward the light
 PETAL_CUP = 0.34
-PETALS    = 15
-RADIUS    = 126.0
-TUCK      = 0.26          # bud -> open, petals spiral out
+PETALS    = 20
+RADIUS    = 86.0
+NOTCH     = 0.085         # the split at the tip of every petal
 
 def petal(u, phase):
     """sinusoidal petal edge, softened by a cup profile"""
     sway = 0.62 + 0.18 * np.sin(u * np.pi * 3.0 + phase)
     cup  = smoothstep(0.0, 1.0, u) ** 0.7
-    return RADIUS * u * sway * (1.0 - PETAL_CUP * cup)
+    tip  = 1.0 - NOTCH * np.exp(-((u - 1.0) / 0.06) ** 2)
+    return RADIUS * u * sway * (1.0 - PETAL_CUP * cup) * tip
 
 def unfurl(head, t, at):
     """stems first, then one head at a time"""
-    o = smoothstep(at, at + 0.95, t)
-    head.length = 0.30 + 0.70 * o
+    o = smoothstep(at, at + 1.05, t)
+    head.length = 0.26 + 0.74 * o
     head.tuck   = TUCK * (1.0 - o)
     return head
 
@@ -784,213 +908,241 @@ def daisy(n=PETALS, seed=20261221):
                               r * np.sin(angle)], axis=-1))
     return np.array(head)
 
-def bouquet(stems=8):
+def bouquet(heads=14):
     flowers = []
-    for k in range(stems):
-        x = np.cos(k / stems * 2 * np.pi) * 320
-        y = -np.sin(k / stems * np.pi) * 520 - 120
+    for k, (x, y) in enumerate(HEAD_POSITIONS):
+        depth = smoothstep(0.0, 1.0, k / heads)
         flowers.append(daisy(seed=k) + [x, y])
+        flowers[-1] *= 1.0 - 0.42 * depth
     return flowers
 
-def silk(bow, t, sheen=0.86):
+def silk(bow, t, sheen=0.72):
     """folds that follow the drape, highlight riding the sway"""
-    bow.crease(4, depth=0.16)
-    bow.specular(u=0.5 + 0.32 * np.sin(t * sheen))
+    bow.crease(3, depth=0.26)
+    bow.specular(u=0.5 + 0.36 * np.sin(t * sheen))
     return bow
 
 # warm gold pass, then the loose petals fall
-light = smoothstep(8.6, 11.4, t) * 0.42
+light = smoothstep(7.4, 9.0, t) * (1 - smoothstep(10.8, 12.5, t))
 render(bouquet(), light=light, cup=PETAL_CUP, grain=grain(0.06))
 `;
+
+const CODE_FONT = '24px ui-monospace, SFMono-Regular, Menlo, monospace';
+const LH = 29.5;
+const GUTTER_X = 99;
+const CODE_X = 150;
+const CONT_X = 216;
+const WRAP_R = DW - 46;
+
 const CODE = [];
 (function tokenize() {
   const KW = /\b(import|from|as|def|return|for|in|if|else|with|lambda|None|True|False|class|and|or|not)\b/;
   CODE_SRC.split('\n').forEach((line) => {
     const out = [];
     let rest = line, guard = 0;
-    while (rest.length && guard++ < 60) {
+    while (rest.length && guard++ < 90) {
       const ci = rest.indexOf('#');
       if (ci === 0) { out.push([rest, '#5a6472']); rest = ''; break; }
-      if (ci > 0 && rest.slice(0, ci).trim().length === 0) { out.push([rest, '#5a6472']); rest = ''; break; }
       let m = rest.match(/^(\s+)/);
-      if (m) { out.push([m[1], '#cfd6e4']); rest = rest.slice(m[1].length); continue; }
+      if (m) { out.push([m[1], '#b9c0ca']); rest = rest.slice(m[1].length); continue; }
       m = rest.match(/^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/);
       if (m) { out.push([m[1], '#a6e3a1']); rest = rest.slice(m[1].length); continue; }
       m = rest.match(/^(\d+\.?\d*)/);
-      if (m) { out.push([m[1], '#ffb86c']); rest = rest.slice(m[1].length); continue; }
+      if (m) { out.push([m[1], '#e5c07b']); rest = rest.slice(m[1].length); continue; }
       m = rest.match(/^([A-Za-z_][A-Za-z0-9_]*)/);
       if (m) {
         const w = m[1];
-        const col = KW.test(w) ? '#ff7ab6' : (rest[m[1].length] === '(' ? '#8ab4ff' : (/^[A-Z_]{2,}$/.test(w) ? '#c792ea' : '#cfd6e4'));
-        out.push([w, col]); rest = rest.slice(w.length); continue;
+        out.push([w, KW.test(w) ? '#d9697a' : '#b9c0ca']);
+        rest = rest.slice(w.length);
+        continue;
       }
-      out.push([rest[0], '#cfd6e4']); rest = rest.slice(1);
+      out.push([rest[0], '#b9c0ca']); rest = rest.slice(1);
     }
     CODE.push(out);
   });
 })();
-const CODE_H = CODE.length * 37;
+
+/* wrap the source into display rows, the way a terminal would */
+let ROWS = null;
+function layoutCode() {
+  ctx.font = CODE_FONT;
+  const rows = [];
+  CODE.forEach((segs, li) => {
+    let cur = [], w = 0, first = true;
+    const push = () => { rows.push({ num: first ? li + 1 : null, first, segs: cur }); cur = []; w = 0; first = false; };
+    for (const [s, col] of segs) {
+      let piece = '';
+      for (const ch of s) {
+        const test = piece + ch;
+        const tw = ctx.measureText(test).width;
+        const limit = (first ? CODE_X : CONT_X) - CODE_X + (WRAP_R - CODE_X);
+        if (w + tw > limit && piece) {
+          cur.push([piece, col]);
+          push();
+          piece = ch;
+        } else {
+          piece = test;
+        }
+      }
+      if (piece) { cur.push([piece, col]); w += ctx.measureText(piece).width; }
+    }
+    push();
+  });
+  ROWS = rows;
+}
+let CODE_H = 0;
 
 function drawPanel(t) {
-  const g = ctx.createLinearGradient(0, PANEL_Y, 0, DH);
-  g.addColorStop(0, '#0c0e14');
-  g.addColorStop(1, '#06070b');
-  ctx.fillStyle = g;
+  if (!ROWS) { layoutCode(); CODE_H = ROWS.length * LH; }
+
+  ctx.fillStyle = PANEL_BG;
   ctx.fillRect(BOUNDS.x, PANEL_Y, BOUNDS.w, BOUNDS.y + BOUNDS.h - PANEL_Y);
+  ctx.fillStyle = 'rgba(255,255,255,0.030)';
+  ctx.fillRect(0, PANEL_Y, DW, 1.5);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.10)';
-  ctx.fillRect(0, PANEL_Y, DW, 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.045)';
-  ctx.fillRect(0, PANEL_Y + 2, DW, 1);
-
-  const dots = ['#ff5f57', '#febc2e', '#28c840'];
-  dots.forEach((c, i) => {
-    ctx.beginPath();
-    ctx.arc(56 + i * 40, PANEL_Y + 40, 11, 0, TAU);
-    ctx.fillStyle = c;
-    ctx.globalAlpha = 0.85;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  });
-  ctx.font = '500 26px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = 'rgba(214,222,240,0.55)';
-  ctx.textAlign = 'right';
-  ctx.fillText('petal_cup.py', DW - 56, PANEL_Y + 50);
+  ctx.font = '500 30px ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
   ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(244,244,246,0.95)';
+  ctx.fillText('petal_cup.py', 57, PANEL_Y + 47);
 
-  const top = PANEL_Y + 86;
-  const LH = 37;
-  const font = '26px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.font = font;
-  const visible = Math.ceil((DH - top) / LH) + 1;
-  const scroll = ((t * 46) % CODE_H + CODE_H) % CODE_H;
+  const top = PANEL_Y + 104;
+  const scroll = ((t * 72) % CODE_H + CODE_H) % CODE_H;
   const first = Math.floor(scroll / LH);
   const frac = scroll % LH;
+  const visible = Math.ceil((DH - top) / LH) + 2;
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, top, DW, DH - top);
+  ctx.rect(0, top - 6, DW, DH - top + 6);
   ctx.clip();
-  for (let i = 0; i < visible + 1; i++) {
-    const idx = ((first + i) % CODE.length + CODE.length) % CODE.length;
-    const y = top + i * LH - frac;
-    ctx.font = font;
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillText(String(idx + 1).padStart(2, ' '), 44, y);
-    let x = 108;
-    for (const [s, col] of CODE[idx]) {
+  ctx.font = CODE_FONT;
+  for (let i = 0; i < visible; i++) {
+    const row = ROWS[(first + i) % ROWS.length];
+    const y = top + i * LH - frac + LH * 0.72;
+    if (row.num) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(104,120,142,0.72)';
+      ctx.fillText(String(row.num), GUTTER_X, y);
+      ctx.textAlign = 'left';
+    }
+    let x = row.first ? CODE_X : CONT_X;
+    for (const [s, col] of row.segs) {
       ctx.fillStyle = col;
       ctx.fillText(s, x, y);
       x += ctx.measureText(s).width;
-      if (x > DW) break;
     }
   }
-  const fade = ctx.createLinearGradient(0, top, 0, top + 90);
-  fade.addColorStop(0, 'rgba(9,10,15,0.95)');
-  fade.addColorStop(1, 'rgba(9,10,15,0)');
+  const fade = ctx.createLinearGradient(0, top, 0, top + 46);
+  fade.addColorStop(0, 'rgba(3,3,3,0.98)');
+  fade.addColorStop(1, 'rgba(3,3,3,0)');
   ctx.fillStyle = fade;
-  ctx.fillRect(0, top, DW, 90);
+  ctx.fillRect(0, top - 6, DW, 52);
   ctx.restore();
+  ctx.textAlign = 'left';
 }
 
 /* ---------- scene ---------- */
-function drawBouquet(t, bloomAlpha, warmMix) {
-  ctx.save();
-  ctx.globalAlpha = bloomAlpha;
-
-  // stems rise out of the bow, one after another
+function drawBouquet(t, warmMix) {
   for (const s of STEMS) {
-    const p = smoothstep(s.growAt, s.growAt + 1.05, t);
+    const p = smoothstep(s.growAt, s.growAt + 1.15, t);
     drawStem(s, p);
-    if (p > 0.5) {
-      const la = smoothstep(0.5, 0.95, p);
-      for (const at of [0.44, 0.72]) {
-        if (p < at) continue;
-        const q = qpoint(s, at);
-        const side = at > 0.6 ? 1 : -1;
-        drawLeaf(q.x, q.y, (s.lean > 0 ? 0.6 : -0.6) + side * 0.9 + Math.sin(t * 1.1 + s.lean) * 0.04,
-          74 + s.f.r * 0.12, la * 0.95);
-      }
-    }
+  }
+  drawBundle(t, smoothstep(0.45, 1.7, t));
+
+  // a few leaves tucked in at the knot
+  const la = smoothstep(1.7, 2.7, t);
+  if (la > 0.01) {
+    const L = [
+      [-62, 806, -2.55, 92], [64, 800, -0.62, 88], [-96, 856, -2.95, 74],
+      [100, 852, -0.32, 70], [-30, 846, -2.10, 62], [34, 872, -1.10, 56]
+    ];
+    for (const [x, y, a, sz] of L) drawLeaf(BASE.x + x, y, a, sz, la * 0.85);
   }
 
-  drawRibbon(t, smoothstep(0.05, 0.95, t), warmMix);
-
-  const order = FLOWERS.map((f, i) => i).sort((a, b) => FLOWERS[a].dy - FLOWERS[b].dy);
+  const order = FLOWERS.map((f, i) => i).sort((a, b) => (FLOWERS[a].y + FLOWERS[a].depth * 90) - (FLOWERS[b].y + FLOWERS[b].depth * 90));
   for (const i of order) {
     const f = FLOWERS[i];
-    drawFlower(f, t, smoothstep(f.openAt, f.openAt + 0.95, t), warmMix);
+    const st = STEMS[i];
+    drawFlower(f, t, smoothstep(f.openAt, f.openAt + 1.05, t), warmMix,
+      smoothstep(st.growAt + 0.42, st.growAt + 0.92, t));
   }
 
+  drawRibbon(t, smoothstep(2.35, 3.55, t), warmMix);
+
+  // one light for the whole bouquet: raking from the upper left, falling
+  // away toward the lower right, so the dome reads as a solid mass
+  ctx.save();
+  const sh = ctx.createLinearGradient(300, 40, 860, 760);
+  sh.addColorStop(0.00, 'rgba(0,0,0,0)');
+  sh.addColorStop(0.45, 'rgba(0,0,0,0.06)');
+  sh.addColorStop(1.00, 'rgba(0,0,0,0.40)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, 900 - BOUNDS.y);
+  const lift = ctx.createRadialGradient(430, 150, 40, 430, 150, 620);
+  lift.addColorStop(0, 'rgba(255,246,228,0.10)');
+  lift.addColorStop(1, 'rgba(255,246,228,0)');
+  ctx.fillStyle = lift;
+  ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, 900 - BOUNDS.y);
   ctx.restore();
 }
 
-/* vignette, warm side light and grain: the film finish */
-function drawFinish(gold, bloomAlpha) {
-  // vignette over the bouquet half
-  const v = ctx.createRadialGradient(DW * 0.5, 830, 280, DW * 0.5, 830, 1000);
+/* a fine cross-weave laid over the bouquet, so petals and silk read as
+   cloth instead of flat vector fills. Overlay leaves pure black untouched. */
+let WEAVE = null;
+function weaveTile() {
+  const S = 128;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const g = c.getContext('2d');
+  const rnd = mulberry32(5150);
+  g.fillStyle = 'rgba(128,128,128,1)';
+  g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 2) {
+    g.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.30)' : 'rgba(0,0,0,0.30)';
+    g.fillRect(0, y, S, 1);
+  }
+  for (let x = 0; x < S; x += 2) {
+    g.fillStyle = x % 4 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)';
+    g.fillRect(x, 0, 1, S);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = (rnd() * S) | 0, y = (rnd() * S) | 0;
+    g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)';
+    g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+
+function drawWeave(t, gold) {
+  if (!WEAVE) WEAVE = weaveTile();
+  const pat = ctx.createPattern(WEAVE, 'repeat');
+  if (!pat) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.16 * (1 - 0.55 * (gold || 0));
+  ctx.translate(0, (t * 3) % 128);
+  ctx.fillStyle = pat;
+  ctx.fillRect(BOUNDS.x, BOUNDS.y - 128, BOUNDS.w, PANEL_Y - BOUNDS.y + 128);
+  ctx.restore();
+}
+
+function drawFinish(gold) {
+  // the frame is black already; only the faintest lift at the corners
+  const v = ctx.createRadialGradient(DW * 0.5, 620, 320, DW * 0.5, 620, 1020);
   v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(0.55, 'rgba(0,0,0,0.22)');
-  v.addColorStop(1, 'rgba(0,0,0,0.78)');
+  v.addColorStop(0.62, 'rgba(0,0,0,0.16)');
+  v.addColorStop(1, 'rgba(0,0,0,0.60)');
   ctx.fillStyle = v;
   ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, PANEL_Y - BOUNDS.y);
-
-  // warm rim light raking in from the left
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = bloomAlpha * (0.85 + 0.35 * gold);
-  const rim = ctx.createLinearGradient(0, 0, DW * 0.58, 0);
-  rim.addColorStop(0.00, 'rgba(255,170,96,0.13)');
-  rim.addColorStop(0.35, 'rgba(255,164,92,0.062)');
-  rim.addColorStop(0.72, 'rgba(255,158,86,0.016)');
-  rim.addColorStop(1.00, 'rgba(255,150,80,0)');
-  ctx.fillStyle = rim;
-  ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, PANEL_Y - BOUNDS.y);
-  const sideGlow = ctx.createRadialGradient(120, 720, 20, 120, 720, 460);
-  sideGlow.addColorStop(0, 'rgba(255,188,118,0.055)');
-  sideGlow.addColorStop(1, 'rgba(255,170,90,0)');
-  ctx.fillStyle = sideGlow;
-  ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, PANEL_Y - BOUNDS.y);
-  ctx.restore();
-
-  // fine grain is composited by the browser as a layer, not painted per frame
 }
-
-function drawWatermark() {
-  ctx.save();
-  ctx.font = '400 21px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = 'rgba(255,255,255,0.26)';
-  ctx.textAlign = 'left';
-  ctx.fillText('sine petals  ·  smoothstep cup', 46, 92);
-  ctx.restore();
-}
-
-const QS = new URLSearchParams(location.search);
-const frozen = parseFloat(QS.get('t'));
-
-/* film grain: a static noise layer above the canvas, blended by the
-   compositor, so the frame loop never pays for it */
-(function installGrain() {
-  if (typeof CSS === 'undefined' || !CSS.supports || !CSS.supports('mix-blend-mode', 'overlay')) return;
-  const d = document.createElement('div');
-  d.setAttribute('aria-hidden', 'true');
-  d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0.17;' +
-    'mix-blend-mode:overlay;background-image:url(' + GRAIN[0].toDataURL('image/png') + ');' +
-    'background-repeat:repeat;will-change:background-position';
-  document.body.appendChild(d);
-  setInterval(function () {
-    d.style.backgroundPosition = ((Math.random() * 220) | 0) + 'px ' + ((Math.random() * 220) | 0) + 'px';
-  }, 80);
-})();
 
 function render(t) {
-  const gold = smoothstep(8.6, 11.4, t) * (1 - smoothstep(12.9, 14.5, t));
-  const bloomAlpha = 1 - smoothstep(13.2, 14.7, t);
-  const zoom = 1 + 0.065 * smoothstep(0, 12.6, t);
-  const loopFade = Math.max(1 - smoothstep(0, 0.42, t), smoothstep(14.45, 14.98, t));
+  const gold = smoothstep(7.4, 9.0, t) * (1 - smoothstep(10.8, 12.5, t));
+  const zoom = 1 + 0.055 * smoothstep(0, 12.6, t);
+  const loopFade = smoothstep(14.62, 14.99, t);
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  ctx.fillStyle = '#050506';
+  ctx.fillStyle = BG;
   ctx.fillRect(0, 0, view.w, view.h);
   BOUNDS = {
     x: -view.ox / view.s - 4,
@@ -1004,42 +1156,40 @@ function render(t) {
   ctx.translate(PIVOT.x, PIVOT.y);
   ctx.scale(zoom, zoom);
   ctx.translate(-PIVOT.x, -PIVOT.y);
-
-  ctx.fillStyle = '#050506';
+  ctx.fillStyle = BG;
   ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, BOUNDS.h);
 
-  drawBouquet(t, bloomAlpha, gold);
-  drawSparkles(t, bloomAlpha * smoothstep(2.0, 3.8, t) * (0.35 + 0.65 * gold));
-  drawDrift(t, bloomAlpha * smoothstep(2.4, 4.4, t));
-  drawFalling(t, smoothstep(11.1, 11.5, t), gold);
-
+  drawBouquet(t, gold);
+  drawBurst(t, smoothstep(1.75, 1.95, t) * (1 - smoothstep(3.4, 4.4, t)), gold);
+  drawFalling(t, smoothstep(9.0, 9.4, t), gold);
+  drawSparkles(t, smoothstep(1.4, 3.0, t));
+  drawDrift(t, smoothstep(1.8, 3.6, t));
+  drawDust(t, smoothstep(1.2, 3.0, t));
+  // the amber pass also multiplies the bouquet down, so the gold reads deep
   if (gold > 0.01) {
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(BASE.x, BASE.y - 400, 30, BASE.x, BASE.y - 400, 680);
-    g.addColorStop(0.0, 'rgba(255,186,104,' + (0.14 * gold) + ')');
-    g.addColorStop(0.4, 'rgba(255,168,84,' + (0.095 * gold) + ')');
-    g.addColorStop(0.7, 'rgba(255,156,68,' + (0.045 * gold) + ')');
-    g.addColorStop(1.0, 'rgba(255,140,40,0)');
-    ctx.fillStyle = g;
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.55 * gold;
+    ctx.fillStyle = 'rgb(255,196,132)';
     ctx.fillRect(BOUNDS.x, BOUNDS.y, BOUNDS.w, PANEL_Y - BOUNDS.y);
     ctx.restore();
   }
 
-  drawMotes(t, bloomAlpha * smoothstep(2.2, 4.6, t));
-  drawWatermark();
-  drawFinish(gold, bloomAlpha);
+  drawFinish(gold);
+  drawWeave(t, gold);
   drawPanel(t);
   ctx.restore();
 
   if (loopFade > 0.001) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    ctx.fillStyle = 'rgba(5,5,6,' + loopFade + ')';
+    ctx.fillStyle = 'rgba(0,0,0,' + loopFade + ')';
     ctx.fillRect(0, 0, view.w, view.h);
   }
 }
 
 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const QS = new URLSearchParams(location.search);
+const frozen = parseFloat(QS.get('t'));
 const t0 = performance.now();
 
 function nowT() {
@@ -1052,10 +1202,25 @@ function frame() {
   try { render(nowT()); } catch (e) { /* never let one frame stop the loop */ }
 }
 
+/* film grain: a static noise layer above the canvas, blended by the
+   compositor, so the frame loop never pays for it */
+(function installGrain() {
+  if (typeof CSS === 'undefined' || !CSS.supports || !CSS.supports('mix-blend-mode', 'overlay')) return;
+  const d = document.createElement('div');
+  d.setAttribute('aria-hidden', 'true');
+  d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0.22;' +
+    'mix-blend-mode:overlay;background-image:url(' + GRAIN[0].toDataURL('image/png') + ');' +
+    'background-repeat:repeat;will-change:background-position';
+  document.body.appendChild(d);
+  setInterval(function () {
+    d.style.backgroundPosition = ((Math.random() * 170) | 0) + 'px ' + ((Math.random() * 170) | 0) + 'px';
+  }, 70);
+})();
+
 if (isFinite(frozen)) {
   render(frozen);
 } else if (reduce) {
-  render(7.2);
+  render(7.0);
 } else {
   render(0);
   requestAnimationFrame(frame);
